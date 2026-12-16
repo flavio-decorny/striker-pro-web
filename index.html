@@ -9,15 +9,72 @@
     <meta property="og:description" content="3D FIFA Stadium Football 11v11 with bullet-time curve shooting, tactical AI, 2P local duel, and live broadcast HUD." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- iPadOS paints its own bars unless these say otherwise; black-translucent lets the
+         pitch run under the status bar with the layout padded by the safe-area insets. -->
+    <meta name="theme-color" content="#060b16" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Striker Pro" />
     <link rel="icon" type="image/x-icon" href="./assets/favicon-Bz8SsG4V.ico" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-    <script type="module" crossorigin src="./assets/index-DdTOcTiV.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-aRYfjtB8.css">
+    <style>.boot-fallback{color:#e2e8f0;text-align:center;z-index:9999;background:#060b16;justify-content:center;align-items:center;padding:20px;font-family:system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Noto Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif;display:flex;position:fixed;top:0;bottom:0;left:0;right:0}.boot-fallback[hidden]{display:none}.boot-card{background:#0d161ff5;border:1px solid #e2e8f033;border-radius:16px;max-width:420px;padding:20px}.boot-card h1{margin:0 0 8px;font-size:18px}.boot-card p{color:#94a3b8;margin:0 0 14px;font-size:13px;line-height:1.5}.boot-card button{color:#06121b;cursor:pointer;background:#34d399;border:0;border-radius:12px;min-width:160px;min-height:44px;font-size:14px;font-weight:700}</style>
+    <script type="module" crossorigin src="./assets/index-BVnaqMkQ.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Czzj6kxq.css">
   </head>
   <body class="bg-[#060b16] text-slate-100 overflow-hidden select-none">
     <div id="root"></div>
+    <div id="boot-fallback" class="boot-fallback" hidden>
+      <div class="boot-card">
+        <h1>Striker Pro did not start</h1>
+        <p id="boot-fallback-reason">
+          The game is still loading. If this message stays, the browser refused to start it — usually an out-of-date
+          Safari or a blocked 3D graphics context. Reload, and if it comes back, update the browser.
+        </p>
+        <button type="button" onclick="window.location.reload()">Reload</button>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var shown = false;
+        function canRender() {
+          var root = document.getElementById('root');
+          return !!(root && root.childElementCount > 0);
+        }
+        function show(reason) {
+          if (shown || canRender()) return;
+          shown = true;
+          var box = document.getElementById('boot-fallback');
+          if (!box) return;
+          if (reason) document.getElementById('boot-fallback-reason').textContent = reason;
+          box.hidden = false;
+        }
+        // A script that fails to parse or load fires an error event on the element itself.
+        window.addEventListener(
+          'error',
+          function (event) {
+            var target = event && event.target;
+            if (target && target.tagName === 'SCRIPT') {
+              show(
+                'This browser could not run the game’s code at all, which usually means it is too old for the build. ' +
+                  'Update Safari or iOS/iPadOS (Settings → General → Software Update), then reload.'
+              );
+            }
+          },
+          true
+        );
+        // Last resort: if the app never mounts, say something instead of leaving a black page.
+        setTimeout(function () {
+          show(null);
+        }, 15000);
+      })();
+    </script>
+    <script nomodule>
+      document.getElementById('boot-fallback').hidden = false;
+      document.getElementById('boot-fallback-reason').textContent =
+        'This browser is too old to run Striker Pro. Update Safari, iOS/iPadOS, Chrome, Edge or Firefox and reload.';
+    </script>
   </body>
 </html>
-
