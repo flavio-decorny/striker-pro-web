@@ -1,0 +1,2040 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D FIFA Stadium Football — 11v11</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #060b16;
+      font-family: 'Inter', sans-serif;
+    }
+    .font-sport {
+      font-family: 'Chakra Petch', sans-serif;
+    }
+    #game-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    #three-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    #aim-overlay-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 12;
+    }
+    .glass-panel {
+      background: rgba(10, 17, 32, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    @keyframes bannerPop {
+      0% { transform: translate(-50%, -50%) scale(0.65); opacity: 0; }
+      18% { transform: translate(-50%, -50%) scale(1.06); opacity: 1; }
+      82% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(0.92); opacity: 0; }
+    }
+    .animate-banner {
+      animation: bannerPop 1.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <!-- 3D WebGL Stadium Canvas -->
+    <canvas id="three-canvas"></canvas>
+    <!-- 2D Shot Trajectory Drawing Overlay -->
+    <canvas id="aim-overlay-canvas"></canvas>
+
+    <!-- Top Stadium Scoreboard HUD -->
+    <div id="hud-top" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 sm:gap-4 px-3 sm:px-5 py-2 rounded-2xl glass-panel text-white">
+      <!-- Blue Team -->
+      <div class="flex items-center gap-2">
+        <span class="w-3.5 h-3.5 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8]"></span>
+        <span class="font-sport font-bold text-xs sm:text-sm tracking-wider text-sky-200">BLUE XI</span>
+        <span id="score-blue" class="font-sport font-bold text-xl sm:text-2xl text-white px-2 py-0.5 rounded-lg bg-sky-500/25 border border-sky-400/30">0</span>
+      </div>
+
+      <!-- Elapsed Match Clock -->
+      <div class="flex flex-col items-center px-2 sm:px-3 border-x border-white/15">
+        <span class="text-[10px] font-bold tracking-widest text-emerald-400 uppercase">LIVE</span>
+        <span id="match-clock" class="font-sport font-bold text-sm sm:text-base tracking-wider text-slate-100">00:00</span>
+      </div>
+
+      <!-- Red Team -->
+      <div class="flex items-center gap-2">
+        <span id="score-red" class="font-sport font-bold text-xl sm:text-2xl text-white px-2 py-0.5 rounded-lg bg-rose-500/25 border border-rose-400/30">0</span>
+        <span class="font-sport font-bold text-xs sm:text-sm tracking-wider text-rose-200">RED XI</span>
+        <span class="w-3.5 h-3.5 rounded-full bg-rose-500 shadow-[0_0_10px_#f43f5e]"></span>
+      </div>
+
+      <!-- Controls: Sound & End Match -->
+      <div class="flex items-center gap-1.5 ml-1 pl-2 border-l border-white/15">
+        <button id="btn-sound" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition" title="Toggle Stadium Audio">🔊</button>
+        <button id="btn-end-match" class="px-2.5 py-1.5 rounded-xl bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/40 text-amber-200 text-xs font-bold tracking-wide transition">END</button>
+      </div>
+    </div>
+
+    <!-- Active Player & Shot Helper Pill -->
+    <div id="hud-status-pill" class="hidden absolute top-16 sm:top-20 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/80 border border-white/15 text-[11px] sm:text-xs font-semibold text-slate-200 shadow-lg">
+      <span id="active-player-badge" class="text-sky-300 font-bold">#10 BLUE</span>
+      <span class="text-white/30">•</span>
+      <span id="hud-phase-badge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">ATTACK</span>
+      <span class="text-white/30">•</span>
+      <span id="hud-hint-text">WASD / Joy-Con to move • Drag or tap SHOOT to strike</span>
+    </div>
+
+    <!-- Center Event Banner (GOAL!, SAVE!, THROW IN, CORNER, etc.) -->
+    <div id="event-banner" class="hidden fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-none text-center px-6 py-4 rounded-3xl glass-panel border border-amber-400/45 shadow-2xl">
+      <div id="event-banner-text" class="font-sport italic font-bold text-3xl sm:text-5xl tracking-wider text-white drop-shadow-[0_4px_16px_rgba(250,204,21,0.55)]">GOAL!</div>
+      <div id="event-banner-sub" class="font-sport font-bold text-xs sm:text-sm tracking-widest text-amber-300 uppercase mt-1">BLUE XI SCORES!</div>
+    </div>
+
+    <!-- Vertical Shot Power Bar + Shot Type Button (Appears ONLY When Shooting) -->
+    <div id="shot-meter-container" class="hidden fixed right-3 sm:right-6 top-20 sm:top-24 z-25 glass-panel rounded-3xl p-2.5 sm:p-3 flex flex-col items-center gap-2 pointer-events-auto border border-sky-400/40 shadow-2xl max-w-[148px]">
+      <!-- 10-Second Bullet-Time Countdown -->
+      <div class="w-full px-2 py-1 rounded-xl bg-amber-500/20 border border-amber-400/40 text-center">
+        <div class="text-[8px] font-bold tracking-widest text-amber-300 uppercase">AIM MODE</div>
+        <div id="shot-timer-text" class="font-sport font-bold text-sm sm:text-base text-white leading-tight">10.0s</div>
+      </div>
+
+      <!-- Clear 1-2-3 Step Guide -->
+      <div class="text-[9px] text-center text-slate-200 leading-snug px-1 font-medium">
+        <span class="text-sky-300 font-bold">1.</span> Pick style<br/>
+        <span class="text-amber-300 font-bold">2.</span> Drag curve on pitch<br/>
+        <span class="text-rose-300 font-bold">3.</span> Tap STRIKE
+      </div>
+
+      <!-- Shot Type Selector Button -->
+      <button id="btn-shot-type" class="w-full px-2.5 py-1.5 rounded-xl font-sport font-bold text-[11px] tracking-wide bg-sky-500/25 hover:bg-sky-500/40 text-sky-200 border border-sky-400/40 shadow-md active:scale-95 transition text-center leading-tight">
+        🌀 FINESSE<br/><span class="text-[8px] font-sans text-slate-300">TAP TO CHANGE</span>
+      </button>
+
+      <!-- Compact Vertical Power Tube -->
+      <div class="flex items-center gap-2">
+        <div class="relative w-4 h-24 sm:h-28 rounded-full bg-slate-900/90 border border-white/25 overflow-hidden flex flex-col justify-end p-0.5 shadow-inner">
+          <div id="shot-meter-fill" class="w-full rounded-full transition-colors duration-100" style="height: 25%; background: linear-gradient(180deg, #ef4444 0%, #f59e0b 45%, #38bdf8 100%);"></div>
+        </div>
+        <div class="text-[9px] font-sport font-bold tracking-widest text-slate-300 uppercase [writing-mode:vertical-rl] rotate-180">POWER</div>
+      </div>
+
+      <!-- Fire Shot Button -->
+      <button id="btn-fire-shot-now" class="w-full py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 text-white font-sport font-bold text-xs tracking-wide shadow active:scale-95 transition">
+        ⚡ STRIKE
+      </button>
+    </div>
+
+    <!-- Bottom Controls: Large Left Joy-Con + Right Pass & Shoot Buttons -->
+    <div id="hud-bottom" class="hidden absolute bottom-2 inset-x-2 z-20 flex items-end justify-between pointer-events-none px-1 sm:px-5 pb-1">
+      <!-- Left Side: Big Analog Joy-Con -->
+      <div class="pointer-events-auto flex flex-col items-center gap-1">
+        <div id="joycon-base" class="relative w-28 h-28 sm:w-36 sm:h-36 rounded-full glass-panel border-2 border-sky-400/40 shadow-[0_0_24px_rgba(56,189,248,0.28)] flex items-center justify-center">
+          <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full border border-white/15 pointer-events-none"></div>
+          <div id="joycon-knob" class="absolute w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-br from-sky-400 to-blue-600 border-2 border-white/80 shadow-[0_6px_18px_rgba(2,132,199,0.75)] pointer-events-none transition-transform duration-75" style="transform: translate(0px, 0px);"></div>
+        </div>
+        <span class="text-[9px] font-sport font-bold tracking-widest text-sky-300/90 uppercase">MOVE</span>
+      </div>
+
+      <!-- Center: Switch Player & 2P Action -->
+      <div class="pointer-events-auto flex flex-col items-center gap-1.5 mb-1">
+        <button id="btn-switch-player" class="px-3.5 py-2 rounded-2xl glass-panel hover:bg-white/15 text-sky-200 font-sport font-bold text-[11px] sm:text-xs tracking-wide active:scale-95 transition" title="Switch to closest teammate">
+          🔄 SWITCH (Q)
+        </button>
+        <div id="p2-touch-controls" class="hidden">
+          <button id="btn-p2-action" class="px-3.5 py-2 rounded-2xl bg-gradient-to-br from-rose-500 to-red-600 text-white font-sport font-bold text-xs shadow-lg active:scale-95">
+            P2 PASS / TACKLE
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Side: Dedicated SPRINT, PASS / TACKLE & SHOOT Buttons -->
+      <div class="pointer-events-auto flex items-end gap-2 sm:gap-3 mb-1">
+        <button id="btn-sprint-action" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 border-2 border-sky-200/70 text-white font-sport font-bold text-[10px] sm:text-[11px] tracking-wide shadow-[0_8px_20px_rgba(56,189,248,0.45)] active:scale-90 transition flex flex-col items-center justify-center leading-tight" title="Hold to sprint faster (or hold Shift)">
+          <span class="text-sm sm:text-base">🏃</span>
+          <span>SPRINT</span>
+        </button>
+
+        <button id="btn-pass-tackle" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 border-2 border-emerald-200/60 text-white font-sport font-bold text-[11px] sm:text-xs tracking-wide shadow-[0_8px_20px_rgba(16,185,129,0.45)] active:scale-90 transition flex flex-col items-center justify-center leading-tight" title="Pass to teammate or slide tackle">
+          <span class="text-base sm:text-lg">⚡</span>
+          <span>PASS</span>
+          <span class="text-[8px] font-sans opacity-80">(E)</span>
+        </button>
+
+        <button id="btn-shoot-action" class="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-br from-amber-500 via-orange-500 to-rose-600 hover:from-amber-400 hover:to-rose-500 border-2 border-amber-200/80 text-white font-sport font-bold text-xs sm:text-sm tracking-wide shadow-[0_8px_24px_rgba(245,158,11,0.55)] active:scale-90 transition flex flex-col items-center justify-center leading-tight" title="Tap to freeze time & aim shot, or drag pitch">
+          <span class="text-lg sm:text-xl">🔥</span>
+          <span>SHOOT</span>
+          <span class="text-[8px] font-sans opacity-90">AIM / FIRE</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Menu Lobby Overlay -->
+    <div id="menu-overlay" class="absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+      <div class="w-full max-w-lg glass-panel rounded-3xl p-6 sm:p-8 text-center text-white border border-white/15 shadow-2xl">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold tracking-widest uppercase mb-3">
+          ⚽ FIFA 105m × 68m STADIUM EDITION
+        </div>
+        <h1 class="font-sport italic font-bold text-3xl sm:text-5xl tracking-tight text-white mb-2">
+          STRIKER <span class="text-sky-400">PRO</span> 11v11
+        </h1>
+        <p class="text-slate-300 text-xs sm:text-sm mb-6 leading-relaxed">
+          Draw a trajectory line anywhere on the pitch so the ball follows your exact path! Lock your shot style, play crisp passes, and command a full 11v11 squad.
+        </p>
+
+        <!-- Mode Selection -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
+          <button id="btn-start-1p" class="p-4 rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-sport font-bold text-lg tracking-wide shadow-lg shadow-sky-500/30 active:scale-95 transition flex flex-col items-center gap-1">
+            <span>🤖 1P vs AI SQUAD</span>
+            <span class="text-[11px] font-sans font-medium text-sky-100">Full 11v11 Tactical Match</span>
+          </button>
+          <button id="btn-start-2p" class="p-4 rounded-2xl bg-gradient-to-br from-rose-500 to-orange-600 hover:from-rose-400 hover:to-orange-500 text-white font-sport font-bold text-lg tracking-wide shadow-lg shadow-rose-500/30 active:scale-95 transition flex flex-col items-center gap-1">
+            <span>⚔️ 2P LOCAL DUEL</span>
+            <span class="text-[11px] font-sans font-medium text-rose-100">WASD + E vs Arrows + Shift</span>
+          </button>
+        </div>
+
+        <!-- Controls Cheat Sheet -->
+        <div class="rounded-2xl bg-slate-900/80 border border-white/10 p-3.5 text-left text-xs text-slate-300 space-y-2">
+          <div class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-400 mb-1">HOW TO PLAY IN 15 SECONDS</div>
+          <div class="flex justify-between gap-2"><span class="text-slate-400 font-semibold">1. Move & Dribble:</span> <span class="font-bold text-white text-right">Left Big Joy-Con or WASD</span></div>
+          <div class="flex justify-between gap-2"><span class="text-slate-400 font-semibold">2. Sprint / Pass:</span> <span class="font-bold text-emerald-400 text-right">SPRINT (Shift) & PASS (E)</span></div>
+          <div class="flex justify-between gap-2"><span class="text-slate-400 font-semibold">3. Curve & Shoot:</span> <span class="font-bold text-amber-300 text-right">Tap SHOOT (10s time freeze) & draw path</span></div>
+          <div class="flex justify-between gap-2"><span class="text-slate-400 font-semibold">4. Shot Style & Power:</span> <span class="font-bold text-sky-400 text-right">Vertical bar & style button appear on aim</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Full-Time Match Summary Overlay -->
+    <div id="gameover-overlay" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+      <div class="w-full max-w-md glass-panel rounded-3xl p-6 sm:p-8 text-center text-white border border-white/15">
+        <div class="text-xs font-bold uppercase tracking-widest text-amber-400 mb-1">FULL TIME WHISTLE</div>
+        <h2 id="winner-headline" class="font-sport italic font-bold text-3xl sm:text-4xl text-white mb-4">BLUE XI VICTORY!</h2>
+
+        <div class="flex items-center justify-center gap-6 my-5 py-4 rounded-2xl bg-slate-900/80 border border-white/10">
+          <div class="text-center">
+            <div class="text-xs font-bold text-sky-400 mb-1">BLUE XI</div>
+            <div id="final-score-blue" class="font-sport font-bold text-4xl text-white">0</div>
+          </div>
+          <div class="font-sport text-xl text-slate-500">-</div>
+          <div class="text-center">
+            <div class="text-xs font-bold text-rose-400 mb-1">RED XI</div>
+            <div id="final-score-red" class="font-sport font-bold text-4xl text-white">0</div>
+          </div>
+        </div>
+
+        <div class="flex gap-3">
+          <button id="btn-rematch" class="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 font-sport font-bold text-base tracking-wide text-white shadow-lg active:scale-95 transition">
+            🔄 PLAY AGAIN
+          </button>
+          <button id="btn-back-lobby" class="px-5 py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 font-sport font-bold text-sm text-slate-200 transition">
+            LOBBY
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. AUDIO ENGINE (TONE.JS SYNTHESIZED STADIUM SOUNDS)
+    // =========================================================================
+    let soundEnabled = true;
+    let audioInitialized = false;
+    let kickSynth = null;
+    let whistleSynth = null;
+    let crowdNoise = null;
+
+    function ensureAudio() {
+      if (audioInitialized || typeof Tone === 'undefined') return;
+      try {
+        Tone.start();
+        kickSynth = new Tone.MembraneSynth({
+          pitchDecay: 0.04,
+          octaves: 5,
+          oscillator: { type: 'sine' },
+          envelope: { attack: 0.002, decay: 0.16, sustain: 0.01, release: 0.1 }
+        }).toDestination();
+        kickSynth.volume.value = -4;
+
+        whistleSynth = new Tone.Oscillator({ type: 'sine', frequency: 2850 }).toDestination();
+        whistleSynth.volume.value = -16;
+
+        crowdNoise = new Tone.NoiseSynth({
+          noise: { type: 'pink' },
+          envelope: { attack: 0.25, decay: 1.4, sustain: 0.2, release: 0.8 }
+        }).toDestination();
+        crowdNoise.volume.value = -14;
+
+        audioInitialized = true;
+      } catch (err) {
+        console.warn('Audio init skipped:', err);
+      }
+    }
+
+    function playKickSound(power = 1.0) {
+      if (!soundEnabled || !kickSynth) return;
+      try {
+        const pitch = power > 1.15 ? 'C2' : 'E2';
+        kickSynth.triggerAttackRelease(pitch, '16n');
+      } catch (e) {}
+    }
+
+    function playWhistleSound(longBlast = false) {
+      if (!soundEnabled || !whistleSynth) return;
+      try {
+        whistleSynth.start();
+        setTimeout(() => {
+          try { whistleSynth.stop(); } catch (e) {}
+        }, longBlast ? 650 : 260);
+      } catch (e) {}
+    }
+
+    function playGoalCheer() {
+      if (!soundEnabled) return;
+      playWhistleSound(true);
+      if (crowdNoise) {
+        try { crowdNoise.triggerAttackRelease('2n'); } catch (e) {}
+      }
+    }
+
+    // =========================================================================
+    // 2. REGULATION 105m x 68m FIFA STADIUM CONSTANTS & COORDINATE MAPPING
+    // =========================================================================
+    const FIELD_WIDTH = 1372;     // Simulation X span (Goal line to goal line + aprons)
+    const GOAL_WIDTH = 56;        // Goal-line inset X on each end
+    const GROUND_Y = 360;         // Ground plane reference height in sim space
+    const PITCH_SCALE = 0.25;     // 4 sim units = 1 3D world unit
+
+    const PITCH_W_3D = FIELD_WIDTH * PITCH_SCALE; // 343 world units
+    const GOAL_W_3D = GOAL_WIDTH * PITCH_SCALE;   // 14 world units
+    const PITCH_D_3D = 204;                       // 68m proportional pitch width (-102 to +102)
+    const TOUCHLINE_Z = 102;                      // Painted sideline Z coordinate
+
+    const GOAL_MOUTH_Z_3D = 22.8;                 // Real 7.32m wide FIFA goal mouth
+    const GOAL_MOUTH_HALF_Z = GOAL_MOUTH_Z_3D * 0.5; // 11.4
+    const GOAL_DEPTH_3D = 7.8;                    // Authentic ~2.5m goal box depth
+    const GOAL_H_3D = 7.6;                        // Real 2.44m (3:1 width-to-height) crossbar height
+    const GOAL_TOP_Y = GROUND_Y - (GOAL_H_3D / PITCH_SCALE); // 329.6 in sim Y
+    const BALL_WORLD_RADIUS = 0.62;               // Match-ball radius
+
+    function simToWorld(simX, simY, simZ = 0) {
+      return {
+        x: (simX - FIELD_WIDTH * 0.5) * PITCH_SCALE,
+        y: Math.max(0, (GROUND_Y - simY) * PITCH_SCALE),
+        z: simZ
+      };
+    }
+
+    function worldToSimX(worldX) {
+      return (worldX / PITCH_SCALE) + FIELD_WIDTH * 0.5;
+    }
+
+    // =========================================================================
+    // 3. THREE.JS 3D STADIUM, PITCH, PRO BOX GOALS & LIGHTING SETUP
+    // =========================================================================
+    const threeCanvas = document.getElementById('three-canvas');
+    const aimCanvas = document.getElementById('aim-overlay-canvas');
+    const aimCtx = aimCanvas.getContext('2d');
+
+    const renderer = new THREE.WebGLRenderer({ canvas: threeCanvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x060b16);
+    scene.fog = new THREE.FogExp2(0x060b16, 0.0012);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 1200);
+    camera.position.set(0, 78, 54);
+    camera.lookAt(0, 0, 0);
+
+    // Stadium Lighting
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x14532d, 0.85);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
+    dirLight.position.set(70, 165, 95);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 20;
+    dirLight.shadow.camera.far = 480;
+    const d = 195;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    // Floodlight corner towers
+    [[-168, -112], [168, -112], [-168, 112], [168, 112]].forEach(([fx, fz]) => {
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.9, 1.3, 62, 10),
+        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 })
+      );
+      pole.position.set(fx, 31, fz);
+      scene.add(pole);
+
+      const bank = new THREE.Mesh(
+        new THREE.BoxGeometry(8, 5, 3),
+        new THREE.MeshBasicMaterial({ color: 0xf8fafc })
+      );
+      bank.position.set(fx, 62, fz);
+      bank.lookAt(0, 0, 0);
+      scene.add(bank);
+    });
+
+    // High-Resolution Procedural FIFA 105m x 68m Pitch Texture
+    function createPitchTexture() {
+      const c = document.createElement('canvas');
+      c.width = 2048;
+      c.height = 1280;
+      const ctx = c.getContext('2d');
+
+      // Mowed grass stripes
+      const stripes = 18;
+      const stripeW = c.width / stripes;
+      for (let i = 0; i < stripes; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#1b7a3d' : '#166933';
+        ctx.fillRect(i * stripeW, 0, stripeW, c.height);
+      }
+
+      // Subtle grass grain
+      ctx.fillStyle = 'rgba(255,255,255,0.025)';
+      for (let i = 0; i < 6000; i++) {
+        ctx.fillRect(Math.random() * c.width, Math.random() * c.height, 2, 2);
+      }
+
+      // Crisp white pitch markings
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.lineWidth = 6;
+
+      const marginX = (GOAL_W_3D / PITCH_W_3D) * c.width;
+      const marginZ = 34;
+      const playW = c.width - marginX * 2;
+      const playH = c.height - marginZ * 2;
+
+      // Outer touchlines & goal lines
+      ctx.strokeRect(marginX, marginZ, playW, playH);
+
+      // Halfway line & center circle
+      const midX = c.width * 0.5;
+      const midY = c.height * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(midX, marginZ);
+      ctx.lineTo(midX, marginZ + playH);
+      ctx.stroke();
+
+      const centerR = (27.4 / PITCH_D_3D) * playH;
+      ctx.beginPath();
+      ctx.arc(midX, midY, centerR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(midX, midY, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Penalty boxes (16.5m x 40.32m proportional) & 6-yard boxes
+      const penW = (49.5 / 315) * playW;
+      const penH = (121 / 204) * playH;
+      const sixW = (16.5 / 315) * playW;
+      const sixH = (55 / 204) * playH;
+      const penSpotOffset = (33 / 315) * playW;
+
+      // Left penalty area
+      ctx.strokeRect(marginX, midY - penH * 0.5, penW, penH);
+      ctx.strokeRect(marginX, midY - sixH * 0.5, sixW, sixH);
+      ctx.beginPath();
+      ctx.arc(marginX + penSpotOffset, midY, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(marginX + penSpotOffset, midY, centerR, -0.92, 0.92);
+      ctx.stroke();
+
+      // Right penalty area
+      ctx.strokeRect(marginX + playW - penW, midY - penH * 0.5, penW, penH);
+      ctx.strokeRect(marginX + playW - sixW, midY - sixH * 0.5, sixW, sixH);
+      ctx.beginPath();
+      ctx.arc(marginX + playW - penSpotOffset, midY, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(marginX + playW - penSpotOffset, midY, centerR, Math.PI - 0.92, Math.PI + 0.92);
+      ctx.stroke();
+
+      // Corner arcs
+      const cornerR = 18;
+      [[marginX, marginZ, 0, Math.PI * 0.5],
+       [marginX + playW, marginZ, Math.PI * 0.5, Math.PI],
+       [marginX + playW, marginZ + playH, Math.PI, Math.PI * 1.5],
+       [marginX, marginZ + playH, Math.PI * 1.5, Math.PI * 2]].forEach(([cx, cy, a1, a2]) => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, cornerR, a1, a2);
+        ctx.stroke();
+      });
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    // Stadium Surroundings & Pitch Mesh
+    const apronMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(PITCH_W_3D + 90, PITCH_D_3D + 80),
+      new THREE.MeshStandardMaterial({ color: 0x0f291e, roughness: 0.95 })
+    );
+    apronMesh.rotation.x = -Math.PI / 2;
+    apronMesh.position.y = -0.05;
+    scene.add(apronMesh);
+
+    const pitchMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(PITCH_W_3D, PITCH_D_3D + 11),
+      new THREE.MeshStandardMaterial({ map: createPitchTexture(), roughness: 0.82, metalness: 0.04 })
+    );
+    pitchMesh.rotation.x = -Math.PI / 2;
+    pitchMesh.receiveShadow = true;
+    scene.add(pitchMesh);
+
+    // LED Perimeter Advertising Boards & Stadium Stands
+    const boardMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x0284c7, emissiveIntensity: 0.35, roughness: 0.4 });
+    [-(TOUCHLINE_Z + 9), (TOUCHLINE_Z + 9)].forEach((bz) => {
+      const sideBoard = new THREE.Mesh(new THREE.BoxGeometry(PITCH_W_3D + 12, 2.6, 1.2), boardMat);
+      sideBoard.position.set(0, 1.3, bz);
+      scene.add(sideBoard);
+
+      const stand = new THREE.Mesh(
+        new THREE.BoxGeometry(PITCH_W_3D + 36, 18, 26),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })
+      );
+      stand.position.set(0, 9, bz + (bz > 0 ? 18 : -18));
+      scene.add(stand);
+    });
+
+    // Woven Goal Net Texture
+    function createGoalNetTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 128, 128);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+      ctx.lineWidth = 3;
+      const step = 16;
+      for (let i = 0; i <= 128; i += step) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, 128);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(0, i);
+        ctx.lineTo(128, i);
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(6, 3);
+      return tex;
+    }
+
+    const goalNetTex = createGoalNetTexture();
+
+    // Realistic Pro FIFA Stadium Goal Builder (Wider & Shorter 3:1 FIFA Proportions)
+    function buildFIFAGoal(sideSign) {
+      // sideSign = -1 for Left Goal (faces +X), +1 for Right Goal (faces -X)
+      const g = new THREE.Group();
+      const postMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22, metalness: 0.15 });
+      const backFrameMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.35 });
+      const netMat = new THREE.MeshBasicMaterial({
+        map: goalNetTex,
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+
+      const postR = 0.24;
+      const halfZ = GOAL_MOUTH_HALF_Z;
+      const h = GOAL_H_3D;
+      const depth = GOAL_DEPTH_3D;
+
+      // Left & Right Upright Posts
+      [-halfZ, halfZ].forEach((pz) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(postR, postR, h, 18), postMat);
+        post.position.set(0, h * 0.5, pz);
+        post.castShadow = true;
+        g.add(post);
+
+        // Corner Miter Cap
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(postR * 1.04, 14, 14), postMat);
+        cap.position.set(0, h, pz);
+        g.add(cap);
+
+        // Ground Base Side Bar
+        const baseSide = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, depth, 12), backFrameMat);
+        baseSide.rotation.z = Math.PI / 2;
+        baseSide.position.set(sideSign * depth * 0.5, 0.14, pz);
+        g.add(baseSide);
+
+        // Rear Angled Support Strut
+        const strutLen = Math.hypot(depth, h);
+        const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, strutLen, 12), backFrameMat);
+        strut.position.set(sideSign * depth * 0.5, h * 0.5, pz);
+        strut.rotation.z = sideSign * Math.atan2(depth, h);
+        g.add(strut);
+
+        // Side Net Panel
+        const sideNet = new THREE.Mesh(new THREE.PlaneGeometry(depth, h), netMat);
+        sideNet.position.set(sideSign * depth * 0.5, h * 0.5, pz);
+        g.add(sideNet);
+      });
+
+      // Top Crossbar
+      const crossbar = new THREE.Mesh(new THREE.CylinderGeometry(postR, postR, GOAL_MOUTH_Z_3D, 18), postMat);
+      crossbar.rotation.x = Math.PI / 2;
+      crossbar.position.set(0, h, 0);
+      crossbar.castShadow = true;
+      g.add(crossbar);
+
+      // Rear Top Support Bar & Ground Back Bar
+      const backTopBar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, GOAL_MOUTH_Z_3D, 12), backFrameMat);
+      backTopBar.rotation.x = Math.PI / 2;
+      backTopBar.position.set(sideSign * depth * 0.85, h * 0.94, 0);
+      g.add(backTopBar);
+
+      const backGroundBar = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, GOAL_MOUTH_Z_3D, 12), backFrameMat);
+      backGroundBar.rotation.x = Math.PI / 2;
+      backGroundBar.position.set(sideSign * depth, 0.15, 0);
+      g.add(backGroundBar);
+
+      // Back Net Mesh
+      const backNet = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_MOUTH_Z_3D, h), netMat);
+      backNet.rotation.y = Math.PI / 2;
+      backNet.position.set(sideSign * depth * 0.92, h * 0.5, 0);
+      g.add(backNet);
+
+      // Roof Net Mesh
+      const roofNet = new THREE.Mesh(new THREE.PlaneGeometry(depth * 0.92, GOAL_MOUTH_Z_3D), netMat);
+      roofNet.rotation.x = Math.PI / 2;
+      roofNet.position.set(sideSign * depth * 0.46, h * 0.97, 0);
+      g.add(roofNet);
+
+      // Rear Tension Stanchion Poles
+      [-halfZ - 0.8, halfZ + 0.8].forEach((sz) => {
+        const stanchion = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, h + 1.4, 10), backFrameMat);
+        stanchion.position.set(sideSign * (depth + 1.6), (h + 1.4) * 0.5, sz);
+        g.add(stanchion);
+      });
+
+      const goalLineX = sideSign * (PITCH_W_3D * 0.5 - GOAL_W_3D);
+      g.position.set(goalLineX, 0, 0);
+      scene.add(g);
+      return { group: g, backNet, rippleTimer: 0 };
+    }
+
+    const leftGoal3D = buildFIFAGoal(-1);
+    const rightGoal3D = buildFIFAGoal(1);
+
+    // Match Ball 3D Mesh + Ground Shadow Ring
+    function createMatchBallTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 256, 128);
+      ctx.fillStyle = '#0f172a';
+      const spots = [[32, 32], [96, 32], [160, 32], [224, 32], [64, 96], [128, 96], [192, 96]];
+      spots.forEach(([sx, sy]) => {
+        ctx.beginPath();
+        ctx.arc(sx, sy, 16, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      return new THREE.CanvasTexture(c);
+    }
+
+    const ballMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(BALL_WORLD_RADIUS, 24, 24),
+      new THREE.MeshStandardMaterial({ map: createMatchBallTexture(), roughness: 0.35, metalness: 0.08 })
+    );
+    ballMesh.castShadow = true;
+    scene.add(ballMesh);
+
+    const ballShadowRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.55, 1.05, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+    );
+    ballShadowRing.rotation.x = -Math.PI / 2;
+    ballShadowRing.position.y = 0.06;
+    scene.add(ballShadowRing);
+
+    // =========================================================================
+    // 4. GAME STATE, 11v11 FORMATIONS & ARTICULATED 3D PLAYER BUILDER
+    // =========================================================================
+    let gameState = 'MENU'; // 'MENU' | 'PLAYING' | 'GAMEOVER'
+    let gameMode = '1P';    // '1P' | '2P'
+    let score = { blue: 0, red: 0 };
+    let matchElapsedSeconds = 0;
+
+    let controlMode = 'PLAY'; // 'PLAY' | 'AIMING'
+    let aimFreezeTimer = 0;
+    const AIM_FREEZE_DURATION = 10.0;
+
+    let setPieceState = null; // { type: 'THROWIN' | 'GOALKICK' | 'CORNER', team: 'blue'|'red', x, z, timer }
+    let passReceiverId = null;
+    let passLockTimer = 0;
+
+    const ball = {
+      x: FIELD_WIDTH * 0.5,
+      y: GROUND_Y - 12,
+      z: 0,
+      radius: 12,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      spinY: 0,
+      isShot: false,
+      shotMode: 'NORMAL',
+      guidedPath: null, // Array of {x, z} points when following drawn shot spline
+      guidedProgress: 0,
+      guidedDuration: 0.75,
+      guidedPeakHeight: 16,
+      lastTouchTeam: 'blue'
+    };
+
+    const SHOT_TYPES = [
+      { id: 'FINESSE', label: '🌀 FINESSE', color: '#38bdf8', curlMult: 1.55, speedMult: 0.96 },
+      { id: 'POWER',   label: '🔥 POWER',   color: '#f43f5e', curlMult: 0.55, speedMult: 1.24 },
+      { id: 'NORMAL',  label: '⚽ NORMAL',  color: '#facc15', curlMult: 1.0,  speedMult: 1.06 }
+    ];
+    let selectedShotTypeIndex = 0;
+
+    const shotMeter = {
+      active: false,
+      power: 0.45,
+      curl: 0,
+      points: []
+    };
+
+    const shotMeterContainer = document.getElementById('shot-meter-container');
+    const shotMeterFill = document.getElementById('shot-meter-fill');
+    const shotTimerText = document.getElementById('shot-timer-text');
+    const btnShotType = document.getElementById('btn-shot-type');
+
+    function updateShotTypeButtonUI() {
+      const st = SHOT_TYPES[selectedShotTypeIndex];
+      btnShotType.innerHTML = `${st.label}<br/><span class="text-[8px] font-sans text-slate-300">TAP TO CHANGE</span>`;
+    }
+
+    function updateShotMeterUI() {
+      const pct = Math.round(Math.max(12, Math.min(100, shotMeter.power * 100)));
+      shotMeterFill.style.height = `${pct}%`;
+    }
+
+    function showShotControls(visible) {
+      if (visible) {
+        shotMeterContainer.classList.remove('hidden');
+        updateShotTypeButtonUI();
+        updateShotMeterUI();
+      } else {
+        shotMeterContainer.classList.add('hidden');
+      }
+    }
+
+    // Build Articulated 3D Footballer Mesh (Scaled 1.38x for crisp pitch visibility)
+    function createPlayerMesh3D(team, number, isKeeper) {
+      const root = new THREE.Group();
+      const jerseyColor = isKeeper
+        ? (team === 'blue' ? 0xfacc15 : 0x10b981)
+        : (team === 'blue' ? 0x0284c7 : 0xe11d48);
+      const shortsColor = team === 'blue' ? 0xf8fafc : 0x0f172a;
+
+      const jerseyMat = new THREE.MeshStandardMaterial({ color: jerseyColor, roughness: 0.5 });
+      const shortsMat = new THREE.MeshStandardMaterial({ color: shortsColor, roughness: 0.6 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.65 });
+      const bootMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4 });
+
+      // Torso
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.45, 0.65), jerseyMat);
+      torso.position.y = 2.05;
+      torso.castShadow = true;
+      root.add(torso);
+
+      // Shorts
+      const shorts = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.65, 0.62), shortsMat);
+      shorts.position.y = 1.15;
+      shorts.castShadow = true;
+      root.add(shorts);
+
+      // Head
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 16), skinMat);
+      head.position.y = 3.22;
+      head.castShadow = true;
+      root.add(head);
+
+      // Left & Right Legs
+      const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.05, 0.38), skinMat);
+      leftLeg.position.set(-0.3, 0.52, 0);
+      leftLeg.castShadow = true;
+      root.add(leftLeg);
+
+      const leftBoot = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.55), bootMat);
+      leftBoot.position.set(0, -0.45, 0.08);
+      leftLeg.add(leftBoot);
+
+      const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.05, 0.38), skinMat);
+      rightLeg.position.set(0.3, 0.52, 0);
+      rightLeg.castShadow = true;
+      root.add(rightLeg);
+
+      const rightBoot = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.55), bootMat);
+      rightBoot.position.set(0, -0.45, 0.08);
+      rightLeg.add(rightBoot);
+
+      // Left & Right Arms
+      const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.15, 0.32), jerseyMat);
+      leftArm.position.set(-0.76, 2.05, 0);
+      root.add(leftArm);
+
+      const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.15, 0.32), jerseyMat);
+      rightArm.position.set(0.76, 2.05, 0);
+      root.add(rightArm);
+
+      // Active Selection Ring on Turf
+      const selRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.15, 1.55, 28),
+        new THREE.MeshBasicMaterial({
+          color: team === 'blue' ? 0x38bdf8 : 0xf43f5e,
+          transparent: true,
+          opacity: 0.9,
+          side: THREE.DoubleSide
+        })
+      );
+      selRing.rotation.x = -Math.PI / 2;
+      selRing.position.y = 0.08;
+      selRing.visible = false;
+      root.add(selRing);
+
+      // Bigger 1.38x player scale so players stand out clearly on the pitch
+      root.scale.set(1.38, 1.38, 1.38);
+      scene.add(root);
+      return { root, leftLeg, rightLeg, leftArm, rightArm, selRing };
+    }
+
+    // 11v11 Formation Blueprint (Normalized pitch coordinates)
+    const FORMATION_11V11 = [
+      { num: 1,  role: 'keeper',     nx: 0.03, nz: 0.00 },
+      { num: 2,  role: 'defender',   nx: 0.20, nz: -0.68 },
+      { num: 4,  role: 'defender',   nx: 0.18, nz: -0.24 },
+      { num: 5,  role: 'defender',   nx: 0.18, nz: 0.24 },
+      { num: 3,  role: 'defender',   nx: 0.20, nz: 0.68 },
+      { num: 6,  role: 'midfielder', nx: 0.36, nz: -0.45 },
+      { num: 8,  role: 'midfielder', nx: 0.38, nz: 0.00 },
+      { num: 10, role: 'midfielder', nx: 0.36, nz: 0.45 },
+      { num: 7,  role: 'forward',    nx: 0.47, nz: -0.58 },
+      { num: 9,  role: 'forward',    nx: 0.48, nz: 0.00 },
+      { num: 11, role: 'forward',    nx: 0.47, nz: 0.58 }
+    ];
+
+    let players = [];
+    let controlledBlueId = 9; // Default #10 / #9 striker
+    let controlledRedId = 20;
+
+    function buildTeams() {
+      players.forEach((p) => {
+        if (p.mesh3D && p.mesh3D.root) scene.remove(p.mesh3D.root);
+      });
+      players = [];
+      let nextId = 1;
+
+      const playSpanX = FIELD_WIDTH - GOAL_WIDTH * 2;
+      ['blue', 'red'].forEach((team) => {
+        FORMATION_11V11.forEach((slot) => {
+          const homeX = team === 'blue'
+            ? GOAL_WIDTH + slot.nx * playSpanX
+            : FIELD_WIDTH - GOAL_WIDTH - slot.nx * playSpanX;
+          const homeZ = slot.nz * (TOUCHLINE_Z - 10);
+
+          const isKeeper = slot.role === 'keeper';
+          const mesh3D = createPlayerMesh3D(team, slot.num, isKeeper);
+
+          players.push({
+            id: nextId++,
+            team,
+            number: slot.num,
+            role: slot.role,
+            homeX,
+            homeZ,
+            x: homeX,
+            y: GROUND_Y,
+            z: homeZ,
+            vx: 0,
+            vz: 0,
+            facing: team === 'blue' ? 0 : Math.PI,
+            animPhase: Math.random() * Math.PI * 2,
+            kickAnim: 0,
+            diveTimer: 0,
+            diveDirZ: 0,
+            tackleCooldown: 0,
+            mesh3D
+          });
+        });
+      });
+
+      controlledBlueId = players.find((p) => p.team === 'blue' && p.number === 10).id;
+      controlledRedId = players.find((p) => p.team === 'red' && p.number === 10).id;
+    }
+
+    function resetPositionsForKickoff(kickoffTeam = 'blue') {
+      const playSpanX = FIELD_WIDTH - GOAL_WIDTH * 2;
+      players.forEach((p) => {
+        p.x = p.homeX;
+        p.z = p.homeZ;
+        p.vx = 0;
+        p.vz = 0;
+        p.diveTimer = 0;
+        p.kickAnim = 0;
+      });
+
+      // Place kickoff striker at center spot
+      const striker = players.find((p) => p.team === kickoffTeam && p.number === 9);
+      if (striker) {
+        striker.x = FIELD_WIDTH * 0.5 + (kickoffTeam === 'blue' ? -14 : 14);
+        striker.z = 0;
+        if (kickoffTeam === 'blue') controlledBlueId = striker.id;
+        else controlledRedId = striker.id;
+      }
+
+      ball.x = FIELD_WIDTH * 0.5;
+      ball.y = GROUND_Y - ball.radius;
+      ball.z = 0;
+      ball.vx = 0;
+      ball.vy = 0;
+      ball.vz = 0;
+      ball.spinY = 0;
+      ball.isShot = false;
+      ball.guidedPath = null;
+      passReceiverId = null;
+      passLockTimer = 0;
+      setPieceState = null;
+      exitAimMode();
+    }
+
+    // =========================================================================
+    // 5. EVENT BANNER & HUD STATUS UPDATES
+    // =========================================================================
+    const bannerEl = document.getElementById('event-banner');
+    const bannerTextEl = document.getElementById('event-banner-text');
+    const bannerSubEl = document.getElementById('event-banner-sub');
+    let bannerTimeout = null;
+
+    function showBanner(title, subtitle = '') {
+      if (!bannerEl || !bannerTextEl || !bannerSubEl) return;
+      bannerTextEl.textContent = title;
+      bannerSubEl.textContent = subtitle;
+      bannerEl.classList.remove('hidden', 'animate-banner');
+      void bannerEl.offsetWidth;
+      bannerEl.classList.add('animate-banner');
+      if (bannerTimeout) clearTimeout(bannerTimeout);
+      bannerTimeout = setTimeout(() => {
+        bannerEl.classList.add('hidden');
+      }, 1900);
+    }
+
+    function updateHUD() {
+      document.getElementById('score-blue').textContent = score.blue;
+      document.getElementById('score-red').textContent = score.red;
+
+      const mins = Math.floor(matchElapsedSeconds / 60).toString().padStart(2, '0');
+      const secs = Math.floor(matchElapsedSeconds % 60).toString().padStart(2, '0');
+      document.getElementById('match-clock').textContent = `${mins}:${secs}`;
+
+      const activeBlue = players.find((p) => p.id === controlledBlueId);
+      if (activeBlue) {
+        document.getElementById('active-player-badge').textContent = `#${activeBlue.number} BLUE`;
+      }
+
+      const phaseBadge = document.getElementById('hud-phase-badge');
+      const hintText = document.getElementById('hud-hint-text');
+
+      if (controlMode === 'AIMING') {
+        phaseBadge.textContent = 'AIM SHOT';
+        phaseBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/25 text-amber-300 border border-amber-400/40';
+        hintText.textContent = 'Time frozen! Draw curve on pitch, pick style, tap STRIKE';
+      } else if (setPieceState) {
+        phaseBadge.textContent = setPieceState.type;
+        phaseBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-sky-500/25 text-sky-300 border border-sky-400/40';
+        hintText.textContent = 'Set piece ready — pass or shoot back into play';
+      } else if (ball.lastTouchTeam === 'blue') {
+        phaseBadge.textContent = 'ATTACK';
+        phaseBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+        hintText.textContent = 'SPRINT (Shift) to burst past • PASS (E) • SHOOT to aim';
+      } else {
+        phaseBadge.textContent = 'DEFENSE';
+        phaseBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-rose-500/20 text-rose-300 border border-rose-400/30';
+        hintText.textContent = 'Hold SPRINT to close down • PASS/TACKLE (E) • SWITCH (Q)';
+      }
+    }
+
+    // =========================================================================
+    // 6. INPUTS: BIG LEFT JOY-CON, SPRINT, PASS, SHOOT & 10s BULLET-TIME AIMING
+    // =========================================================================
+    const keys = {};
+    const joyconInput = { x: 0, z: 0, active: false, pointerId: null };
+    let isSprinting = false;
+
+    const btnSprintEl = document.getElementById('btn-sprint-action');
+    function setSprintActive(active) {
+      isSprinting = active;
+      if (active) {
+        btnSprintEl.classList.add('ring-4', 'ring-sky-300', 'scale-95');
+      } else {
+        btnSprintEl.classList.remove('ring-4', 'ring-sky-300', 'scale-95');
+      }
+    }
+
+    btnSprintEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      btnSprintEl.setPointerCapture(e.pointerId);
+      setSprintActive(true);
+    });
+    btnSprintEl.addEventListener('pointerup', (e) => {
+      e.stopPropagation();
+      setSprintActive(false);
+    });
+    btnSprintEl.addEventListener('pointercancel', () => setSprintActive(false));
+
+    // Analog Joy-Con Touch/Mouse Logic
+    const joyconBase = document.getElementById('joycon-base');
+    const joyconKnob = document.getElementById('joycon-knob');
+
+    function updateJoyconFromClient(clientX, clientY) {
+      const rect = joyconBase.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const maxR = rect.width * 0.36;
+      let dx = clientX - cx;
+      let dz = clientY - cy;
+      const dist = Math.hypot(dx, dz);
+      if (dist > maxR && dist > 0) {
+        dx = (dx / dist) * maxR;
+        dz = (dz / dist) * maxR;
+      }
+      joyconKnob.style.transform = `translate(${dx}px, ${dz}px)`;
+      joyconInput.x = dx / maxR;
+      joyconInput.z = dz / maxR;
+    }
+
+    function resetJoycon() {
+      joyconInput.x = 0;
+      joyconInput.z = 0;
+      joyconInput.active = false;
+      joyconInput.pointerId = null;
+      joyconKnob.style.transform = 'translate(0px, 0px)';
+    }
+
+    joyconBase.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      ensureAudio();
+      joyconBase.setPointerCapture(e.pointerId);
+      joyconInput.active = true;
+      joyconInput.pointerId = e.pointerId;
+      updateJoyconFromClient(e.clientX, e.clientY);
+    });
+
+    joyconBase.addEventListener('pointermove', (e) => {
+      if (!joyconInput.active || e.pointerId !== joyconInput.pointerId) return;
+      e.stopPropagation();
+      updateJoyconFromClient(e.clientX, e.clientY);
+    });
+
+    joyconBase.addEventListener('pointerup', (e) => {
+      if (e.pointerId === joyconInput.pointerId) resetJoycon();
+    });
+    joyconBase.addEventListener('pointercancel', resetJoycon);
+
+    // Switch Active Blue Player to Closest to Ball
+    function switchControlledPlayer(team = 'blue') {
+      let bestId = team === 'blue' ? controlledBlueId : controlledRedId;
+      let bestDist = Infinity;
+      players.forEach((p) => {
+        if (p.team !== team || p.role === 'keeper') return;
+        const d = Math.hypot((p.x - ball.x) * PITCH_SCALE, p.z - ball.z);
+        if (d < bestDist) {
+          bestDist = d;
+          bestId = p.id;
+        }
+      });
+      if (team === 'blue') controlledBlueId = bestId;
+      else controlledRedId = bestId;
+    }
+
+    // Crisp Pass or Slide Tackle Action
+    function triggerPassOrTackle(team = 'blue') {
+      ensureAudio();
+      const actorId = team === 'blue' ? controlledBlueId : controlledRedId;
+      const actor = players.find((p) => p.id === actorId);
+      if (!actor) return;
+
+      const distToBall = Math.hypot((actor.x - ball.x) * PITCH_SCALE, actor.z - ball.z);
+      if (distToBall <= 5.5) {
+        // Find best open teammate in facing/forward direction
+        const forwardDir = team === 'blue' ? 1 : -1;
+        let bestMate = null;
+        let bestScore = -Infinity;
+
+        players.forEach((mate) => {
+          if (mate.team !== team || mate.id === actor.id) return;
+          const dxWorld = (mate.x - actor.x) * PITCH_SCALE;
+          const dzWorld = mate.z - actor.z;
+          const d = Math.hypot(dxWorld, dzWorld);
+          if (d < 8 || d > 135) return;
+          const forwardBonus = dxWorld * forwardDir * 0.65;
+          const scoreVal = forwardBonus - Math.abs(d - 42) * 0.45;
+          if (scoreVal > bestScore) {
+            bestScore = scoreVal;
+            bestMate = mate;
+          }
+        });
+
+        const targetX = bestMate ? bestMate.x + forwardDir * 14 : actor.x + forwardDir * 140;
+        const targetZ = bestMate ? bestMate.z : actor.z;
+        const dx = targetX - ball.x;
+        const dz = (targetZ - ball.z) / PITCH_SCALE;
+        const dist = Math.max(1, Math.hypot(dx, dz));
+        const passSpeed = Math.min(265, Math.max(145, dist * 1.15));
+
+        ball.vx = (dx / dist) * passSpeed;
+        ball.vz = ((dz / dist) * passSpeed) * PITCH_SCALE;
+        ball.vy = -18;
+        ball.spinY = 0;
+        ball.isShot = false;
+        ball.guidedPath = null;
+        ball.lastTouchTeam = team;
+        actor.kickAnim = 0.26;
+        setPieceState = null;
+
+        if (bestMate) {
+          passReceiverId = bestMate.id;
+          passLockTimer = 0.85;
+          if (team === 'blue') controlledBlueId = bestMate.id;
+          else controlledRedId = bestMate.id;
+        }
+        playKickSound(0.8);
+      } else if (actor.tackleCooldown <= 0) {
+        // Slide tackle lunge toward ball
+        const dx = ball.x - actor.x;
+        const dz = (ball.z - actor.z) / PITCH_SCALE;
+        const d = Math.max(1, Math.hypot(dx, dz));
+        actor.vx = (dx / d) * 68;
+        actor.vz = ((dz / d) * 68) * PITCH_SCALE;
+        actor.tackleCooldown = 0.9;
+        actor.kickAnim = 0.32;
+
+        if (d * PITCH_SCALE < 6.8) {
+          const clearDir = team === 'blue' ? 1 : -1;
+          ball.vx = clearDir * 110 + (Math.random() - 0.5) * 40;
+          ball.vz = (Math.random() - 0.5) * 26;
+          ball.vy = -22;
+          ball.isShot = false;
+          ball.guidedPath = null;
+          ball.lastTouchTeam = team;
+          playKickSound(0.95);
+        }
+      }
+    }
+
+    // Raycast Screen Pointer onto Pitch Plane (Y = 0)
+    const raycaster = new THREE.Raycaster();
+    const pitchPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+    function screenToPitchWorld(clientX, clientY) {
+      const rect = threeCanvas.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      const hit = new THREE.Vector3();
+      const ok = raycaster.ray.intersectPlane(pitchPlane, hit);
+      if (!ok) return null;
+      // Guard against horizon/extreme distances
+      const maxX = PITCH_W_3D * 0.5 + 14;
+      const maxZ = TOUCHLINE_Z + 12;
+      hit.x = Math.max(-maxX, Math.min(maxX, hit.x));
+      hit.z = Math.max(-maxZ, Math.min(maxZ, hit.z));
+      return hit;
+    }
+
+    function enterAimMode() {
+      if (gameState !== 'PLAYING') return;
+      ensureAudio();
+      // Snap control to closest blue player to ball
+      switchControlledPlayer('blue');
+      const shooter = players.find((p) => p.id === controlledBlueId);
+      if (!shooter) return;
+
+      const distToBall = Math.hypot((shooter.x - ball.x) * PITCH_SCALE, shooter.z - ball.z);
+      if (distToBall > 14) {
+        showBanner('GET CLOSER!', 'DRIBBLE NEAR THE BALL TO SHOOT');
+        return;
+      }
+
+      // Bring ball cleanly to shooter's feet for aiming
+      ball.x = shooter.x + 6;
+      ball.z = shooter.z;
+      ball.y = GROUND_Y - ball.radius;
+      ball.vx = 0;
+      ball.vy = 0;
+      ball.vz = 0;
+      ball.guidedPath = null;
+
+      controlMode = 'AIMING';
+      aimFreezeTimer = AIM_FREEZE_DURATION;
+      shotMeter.active = true;
+      shotMeter.power = 0.65;
+      shotMeter.points = [];
+      showShotControls(true);
+      updateHUD();
+    }
+
+    function exitAimMode() {
+      controlMode = 'PLAY';
+      aimFreezeTimer = 0;
+      shotMeter.active = false;
+      shotMeter.points = [];
+      aimCtx.clearRect(0, 0, aimCanvas.width, aimCanvas.height);
+      showShotControls(false);
+    }
+
+    // Build Spline Path Directly From Player's Drawn Line on Pitch
+    function buildGuidedShotPath() {
+      const shooter = players.find((p) => p.id === controlledBlueId);
+      const startW = simToWorld(ball.x, GROUND_Y, ball.z);
+      const shotInfo = SHOT_TYPES[selectedShotTypeIndex];
+
+      let worldPts = [];
+      if (shotMeter.points.length >= 2) {
+        shotMeter.points.forEach((pt) => {
+          const hit = screenToPitchWorld(pt.x, pt.y);
+          if (hit) worldPts.push({ x: hit.x, z: hit.z });
+        });
+      }
+
+      // If user tapped SHOOT without drawing a line, aim toward center of opponent's goal
+      if (worldPts.length < 2) {
+        const goalX = PITCH_W_3D * 0.5 - GOAL_W_3D + 2.5;
+        worldPts = [
+          { x: startW.x, z: startW.z },
+          { x: (startW.x + goalX) * 0.5, z: startW.z * 0.5 },
+          { x: goalX, z: 0 }
+        ];
+      } else {
+        // Anchor the start of the drawn curve smoothly to the ball's position
+        const offsetX = startW.x - worldPts[0].x;
+        const offsetZ = startW.z - worldPts[0].z;
+        worldPts = worldPts.map((p, idx) => {
+          const blend = Math.max(0, 1 - idx / Math.max(1, worldPts.length - 1));
+          return {
+            x: p.x + offsetX * blend,
+            z: p.z + offsetZ * blend
+          };
+        });
+      }
+
+      // Resample into 36 uniform path waypoints capped to realistic shot range
+      const sampled = [{ x: startW.x, z: startW.z }];
+      let totalDist = 0;
+      const maxShotRange = 135;
+
+      for (let i = 1; i < worldPts.length; i++) {
+        const prev = sampled[sampled.length - 1];
+        const seg = Math.hypot(worldPts[i].x - prev.x, worldPts[i].z - prev.z);
+        if (seg < 0.4) continue;
+        if (totalDist + seg > maxShotRange) {
+          const rem = maxShotRange - totalDist;
+          const t = rem / seg;
+          sampled.push({
+            x: prev.x + (worldPts[i].x - prev.x) * t,
+            z: prev.z + (worldPts[i].z - prev.z) * t
+          });
+          totalDist = maxShotRange;
+          break;
+        }
+        sampled.push(worldPts[i]);
+        totalDist += seg;
+      }
+
+      if (sampled.length < 2) {
+        sampled.push({ x: startW.x + 45, z: startW.z });
+        totalDist = 45;
+      }
+
+      const speedWorld = (62 + shotMeter.power * 48) * shotInfo.speedMult;
+      const duration = Math.max(0.28, Math.min(1.35, totalDist / speedWorld));
+      const basePeak = shotInfo.id === 'POWER' ? 5.8 : (shotInfo.id === 'FINESSE' ? 7.2 : 6.4);
+      const peakHeight = Math.min(7.3, basePeak * (0.65 + shotMeter.power * 0.45));
+
+      return { path: sampled, totalDist, duration, peakHeight, shotInfo };
+    }
+
+    function commitAimedShot() {
+      if (controlMode !== 'AIMING') return;
+      const shooter = players.find((p) => p.id === controlledBlueId);
+      const guided = buildGuidedShotPath();
+
+      ball.guidedPath = guided.path;
+      ball.guidedProgress = 0;
+      ball.guidedDuration = guided.duration;
+      ball.guidedPeakHeight = guided.peakHeight;
+      ball.isShot = true;
+      ball.shotMode = guided.shotInfo.id;
+      ball.lastTouchTeam = 'blue';
+      setPieceState = null;
+
+      // Set fallback exit velocity matching final segment of drawn line
+      const n = guided.path.length;
+      const pEnd = guided.path[n - 1];
+      const pPrev = guided.path[Math.max(0, n - 2)];
+      const exitDx = (pEnd.x - pPrev.x) / PITCH_SCALE;
+      const exitDz = pEnd.z - pPrev.z;
+      const exitLen = Math.max(1, Math.hypot(exitDx, exitDz / PITCH_SCALE));
+      ball.vx = (exitDx / exitLen) * 145;
+      ball.vz = ((exitDz / PITCH_SCALE) / exitLen) * 145 * PITCH_SCALE;
+      ball.vy = 0;
+
+      if (shooter) {
+        shooter.kickAnim = 0.35;
+        shooter.facing = Math.atan2(pEnd.z - guided.path[0].z, pEnd.x - guided.path[0].x);
+      }
+
+      playKickSound(1.25);
+      exitAimMode();
+      updateHUD();
+    }
+
+    // Draw User's Shot Curve on 2D Overlay Canvas
+    function renderAimOverlay() {
+      if (aimCanvas.width !== window.innerWidth || aimCanvas.height !== window.innerHeight) {
+        aimCanvas.width = window.innerWidth;
+        aimCanvas.height = window.innerHeight;
+      }
+      aimCtx.clearRect(0, 0, aimCanvas.width, aimCanvas.height);
+
+      if (controlMode !== 'AIMING' || shotMeter.points.length < 2) return;
+
+      const st = SHOT_TYPES[selectedShotTypeIndex];
+      aimCtx.save();
+      aimCtx.lineCap = 'round';
+      aimCtx.lineJoin = 'round';
+
+      // Outer glow
+      aimCtx.strokeStyle = st.color;
+      aimCtx.globalAlpha = 0.32;
+      aimCtx.lineWidth = 16;
+      aimCtx.beginPath();
+      shotMeter.points.forEach((pt, idx) => {
+        if (idx === 0) aimCtx.moveTo(pt.x, pt.y);
+        else aimCtx.lineTo(pt.x, pt.y);
+      });
+      aimCtx.stroke();
+
+      // Crisp inner trajectory line
+      aimCtx.globalAlpha = 0.95;
+      aimCtx.lineWidth = 5;
+      aimCtx.stroke();
+
+      // Target endpoint circle
+      const last = shotMeter.points[shotMeter.points.length - 1];
+      aimCtx.fillStyle = st.color;
+      aimCtx.beginPath();
+      aimCtx.arc(last.x, last.y, 9, 0, Math.PI * 2);
+      aimCtx.fill();
+      aimCtx.restore();
+    }
+
+    // Pitch Drag Drawing Listeners (Works both during PLAY and AIMING mode)
+    let isDrawingShot = false;
+
+    threeCanvas.addEventListener('pointerdown', (e) => {
+      if (gameState !== 'PLAYING') return;
+      ensureAudio();
+      if (controlMode !== 'AIMING') {
+        enterAimMode();
+      }
+      if (controlMode === 'AIMING') {
+        isDrawingShot = true;
+        shotMeter.points = [{ x: e.clientX, y: e.clientY }];
+        shotMeter.power = 0.35;
+        updateShotMeterUI();
+        renderAimOverlay();
+      }
+    });
+
+    threeCanvas.addEventListener('pointermove', (e) => {
+      if (!isDrawingShot || controlMode !== 'AIMING') return;
+      const pts = shotMeter.points;
+      const last = pts[pts.length - 1];
+      const distPx = Math.hypot(e.clientX - last.x, e.clientY - last.y);
+      if (distPx >= 6) {
+        pts.push({ x: e.clientX, y: e.clientY });
+        let totalPx = 0;
+        for (let i = 1; i < pts.length; i++) {
+          totalPx += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+        }
+        shotMeter.power = Math.min(1.0, Math.max(0.28, totalPx / 320));
+        updateShotMeterUI();
+        renderAimOverlay();
+      }
+    });
+
+    threeCanvas.addEventListener('pointerup', () => {
+      if (!isDrawingShot) return;
+      isDrawingShot = false;
+      if (controlMode === 'AIMING' && shotMeter.points.length >= 2) {
+        commitAimedShot();
+      }
+    });
+
+    // HUD Button Bindings
+    document.getElementById('btn-shoot-action').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (controlMode === 'AIMING') commitAimedShot();
+      else enterAimMode();
+    });
+
+    document.getElementById('btn-fire-shot-now').addEventListener('click', (e) => {
+      e.stopPropagation();
+      commitAimedShot();
+    });
+
+    btnShotType.addEventListener('click', (e) => {
+      e.stopPropagation();
+      selectedShotTypeIndex = (selectedShotTypeIndex + 1) % SHOT_TYPES.length;
+      updateShotTypeButtonUI();
+      renderAimOverlay();
+    });
+
+    document.getElementById('btn-pass-tackle').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (controlMode === 'AIMING') exitAimMode();
+      triggerPassOrTackle('blue');
+    });
+
+    document.getElementById('btn-switch-player').addEventListener('click', (e) => {
+      e.stopPropagation();
+      switchControlledPlayer('blue');
+    });
+
+    document.getElementById('btn-p2-action').addEventListener('click', (e) => {
+      e.stopPropagation();
+      triggerPassOrTackle('red');
+    });
+
+    document.getElementById('btn-sound').addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      document.getElementById('btn-sound').textContent = soundEnabled ? '🔊' : '🔇';
+    });
+
+    document.getElementById('btn-end-match').addEventListener('click', () => {
+      endMatch();
+    });
+
+    // Keyboard Controls
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'ShiftLeft') setSprintActive(true);
+      if (gameState !== 'PLAYING') return;
+
+      if (e.code === 'KeyQ') {
+        switchControlledPlayer('blue');
+      } else if (e.code === 'KeyE') {
+        if (controlMode === 'AIMING') exitAimMode();
+        triggerPassOrTackle('blue');
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        if (controlMode === 'AIMING') commitAimedShot();
+        else enterAimMode();
+      } else if (e.code === 'Escape' && controlMode === 'AIMING') {
+        exitAimMode();
+      } else if (gameMode === '2P' && (e.code === 'ShiftRight' || e.code === 'Enter')) {
+        triggerPassOrTackle('red');
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+      if (e.code === 'ShiftLeft') setSprintActive(false);
+    });
+
+    // =========================================================================
+    // 7. MATCH FLOW & SET PIECES (THROW-IN, GOAL KICK, CORNER, GOAL)
+    // =========================================================================
+    function startMatch(mode) {
+      ensureAudio();
+      gameMode = mode;
+      score = { blue: 0, red: 0 };
+      matchElapsedSeconds = 0;
+      gameState = 'PLAYING';
+
+      buildTeams();
+      resetPositionsForKickoff('blue');
+
+      document.getElementById('menu-overlay').classList.add('hidden');
+      document.getElementById('gameover-overlay').classList.add('hidden');
+      document.getElementById('hud-top').classList.remove('hidden');
+      document.getElementById('hud-status-pill').classList.remove('hidden');
+      document.getElementById('hud-bottom').classList.remove('hidden');
+
+      const p2Touch = document.getElementById('p2-touch-controls');
+      if (gameMode === '2P') p2Touch.classList.remove('hidden');
+      else p2Touch.classList.add('hidden');
+
+      playWhistleSound(false);
+      showBanner('KICK OFF!', '11v11 STADIUM MATCH');
+      updateHUD();
+    }
+
+    function endMatch() {
+      gameState = 'GAMEOVER';
+      exitAimMode();
+      playWhistleSound(true);
+
+      document.getElementById('hud-top').classList.add('hidden');
+      document.getElementById('hud-status-pill').classList.add('hidden');
+      document.getElementById('hud-bottom').classList.add('hidden');
+      document.getElementById('gameover-overlay').classList.remove('hidden');
+
+      document.getElementById('final-score-blue').textContent = score.blue;
+      document.getElementById('final-score-red').textContent = score.red;
+
+      const headline = document.getElementById('winner-headline');
+      if (score.blue > score.red) headline.textContent = 'BLUE XI VICTORY!';
+      else if (score.red > score.blue) headline.textContent = 'RED XI VICTORY!';
+      else headline.textContent = 'FULL-TIME DRAW!';
+    }
+
+    document.getElementById('btn-start-1p').addEventListener('click', () => startMatch('1P'));
+    document.getElementById('btn-start-2p').addEventListener('click', () => startMatch('2P'));
+    document.getElementById('btn-rematch').addEventListener('click', () => startMatch(gameMode));
+    document.getElementById('btn-back-lobby').addEventListener('click', () => {
+      gameState = 'MENU';
+      document.getElementById('gameover-overlay').classList.add('hidden');
+      document.getElementById('menu-overlay').classList.remove('hidden');
+    });
+
+    function triggerGoal(scoringTeam) {
+      if (scoringTeam === 'blue') {
+        score.blue += 1;
+        rightGoal3D.rippleTimer = 0.85;
+      } else {
+        score.red += 1;
+        leftGoal3D.rippleTimer = 0.85;
+      }
+
+      playGoalCheer();
+      showBanner('GOAL!', `${scoringTeam.toUpperCase()} XI SCORES!`);
+      updateHUD();
+
+      const concedingTeam = scoringTeam === 'blue' ? 'red' : 'blue';
+      setTimeout(() => {
+        if (gameState === 'PLAYING') {
+          resetPositionsForKickoff(concedingTeam);
+          playWhistleSound(false);
+        }
+      }, 1600);
+    }
+
+    function triggerSetPiece(type, team, worldX, worldZ) {
+      const clampedX = Math.max(GOAL_WIDTH + 12, Math.min(FIELD_WIDTH - GOAL_WIDTH - 12, worldToSimX(worldX)));
+      const clampedZ = Math.max(-(TOUCHLINE_Z - 3), Math.min(TOUCHLINE_Z - 3, worldZ));
+
+      ball.x = clampedX;
+      ball.y = GROUND_Y - ball.radius;
+      ball.z = clampedZ;
+      ball.vx = 0;
+      ball.vy = 0;
+      ball.vz = 0;
+      ball.spinY = 0;
+      ball.isShot = false;
+      ball.guidedPath = null;
+      passReceiverId = null;
+      passLockTimer = 0;
+
+      // Snap nearest outfield player of taking team to ball
+      let taker = null;
+      let bestD = Infinity;
+      players.forEach((p) => {
+        if (p.team !== team) return;
+        if (type !== 'GOALKICK' && p.role === 'keeper') return;
+        const d = Math.hypot((p.x - ball.x) * PITCH_SCALE, p.z - ball.z);
+        if (d < bestD) {
+          bestD = d;
+          taker = p;
+        }
+      });
+
+      if (taker) {
+        taker.x = ball.x + (team === 'blue' ? -5 : 5);
+        taker.z = ball.z;
+        if (team === 'blue') controlledBlueId = taker.id;
+        else controlledRedId = taker.id;
+      }
+
+      setPieceState = { type, team, timer: 1.1 };
+      playWhistleSound(false);
+      showBanner(type.replace('KICK', ' KICK'), `${team.toUpperCase()} BALL`);
+    }
+
+    // =========================================================================
+    // 8. SIMULATION PHYSICS, 11v11 AI & CAMERA TRACKING
+    // =========================================================================
+    const camPosCurrent = new THREE.Vector3(0, 78, 54);
+    const camLookCurrent = new THREE.Vector3(0, 0, 0);
+
+    function stepSimulation(dt) {
+      if (gameState !== 'PLAYING') return;
+
+      // 10-Second Bullet-Time Freeze When Aiming Shot
+      if (controlMode === 'AIMING') {
+        aimFreezeTimer -= dt;
+        shotTimerText.textContent = `${Math.max(0, aimFreezeTimer).toFixed(1)}s`;
+        if (aimFreezeTimer <= 0) {
+          commitAimedShot();
+        }
+        return;
+      }
+
+      matchElapsedSeconds += dt;
+      if (passLockTimer > 0) {
+        passLockTimer -= dt;
+        if (passLockTimer <= 0) passReceiverId = null;
+      }
+
+      // Set-piece AI auto-restart after brief pause
+      if (setPieceState) {
+        setPieceState.timer -= dt;
+        if (setPieceState.timer <= 0 && setPieceState.team === 'red' && gameMode === '1P') {
+          triggerPassOrTackle('red');
+        }
+      }
+
+      // Update 22 Players
+      players.forEach((p) => {
+        if (p.tackleCooldown > 0) p.tackleCooldown -= dt;
+        if (p.kickAnim > 0) p.kickAnim -= dt;
+        if (p.diveTimer > 0) p.diveTimer -= dt;
+
+        const isHumanBlue = p.team === 'blue' && p.id === controlledBlueId;
+        const isHumanRed = gameMode === '2P' && p.team === 'red' && p.id === controlledRedId;
+
+        let targetVx = 0;
+        let targetVz = 0;
+        const maxHumanSpeed = isSprinting ? 54 : 37;
+        const maxAiSpeed = 34;
+
+        if (isHumanBlue) {
+          let ix = joyconInput.x;
+          let iz = joyconInput.z;
+          if (keys['KeyA']) ix -= 1;
+          if (keys['KeyD']) ix += 1;
+          if (keys['KeyW']) iz -= 1;
+          if (keys['KeyS']) iz += 1;
+          const mag = Math.hypot(ix, iz);
+          if (mag > 0.05) {
+            const norm = Math.min(1, mag);
+            targetVx = (ix / mag) * maxHumanSpeed * norm * (1 / PITCH_SCALE) * 0.25;
+            targetVz = (iz / mag) * maxHumanSpeed * norm * 0.25;
+          }
+        } else if (isHumanRed) {
+          let ix = 0;
+          let iz = 0;
+          if (keys['ArrowLeft']) ix -= 1;
+          if (keys['ArrowRight']) ix += 1;
+          if (keys['ArrowUp']) iz -= 1;
+          if (keys['ArrowDown']) iz += 1;
+          const mag = Math.hypot(ix, iz);
+          if (mag > 0.05) {
+            targetVx = (ix / mag) * maxHumanSpeed * (1 / PITCH_SCALE) * 0.25;
+            targetVz = (iz / mag) * maxHumanSpeed * 0.25;
+          }
+        } else if (p.role === 'keeper') {
+          // Goalkeeper positioning along goal mouth
+          const goalLineX = p.team === 'blue' ? GOAL_WIDTH + 8 : FIELD_WIDTH - GOAL_WIDTH - 8;
+          const desiredZ = Math.max(-(GOAL_MOUTH_HALF_Z - 1.2), Math.min(GOAL_MOUTH_HALF_Z - 1.2, ball.z * 0.65));
+          const dx = goalLineX - p.x;
+          const dz = desiredZ - p.z;
+          targetVx = dx * 2.2;
+          targetVz = dz * 3.2;
+
+          // Keeper dive reaction if shot is incoming near goal
+          const distToGoalX = Math.abs(ball.x - goalLineX) * PITCH_SCALE;
+          if (ball.isShot && distToGoalX < 28 && p.diveTimer <= 0 && Math.abs(ball.z - p.z) > 2.2) {
+            p.diveTimer = 0.65;
+            p.diveDirZ = Math.sign(ball.z - p.z);
+          }
+          if (p.diveTimer > 0) {
+            targetVz = p.diveDirZ * 16;
+          }
+        } else {
+          // Outfield AI Tactical Positioning & Pressing
+          const isPassTarget = p.id === passReceiverId;
+          const distToBallWorld = Math.hypot((p.x - ball.x) * PITCH_SCALE, p.z - ball.z);
+
+          // Find if this AI teammate is closest of their squad to the ball
+          let isClosestTeammate = true;
+          for (let i = 0; i < players.length; i++) {
+            const other = players[i];
+            if (other.team === p.team && other.id !== p.id && other.role !== 'keeper') {
+              const od = Math.hypot((other.x - ball.x) * PITCH_SCALE, other.z - ball.z);
+              if (od < distToBallWorld) {
+                isClosestTeammate = false;
+                break;
+              }
+            }
+          }
+
+          let destX = p.homeX + (ball.x - FIELD_WIDTH * 0.5) * 0.38;
+          let destZ = p.homeZ + ball.z * 0.28;
+
+          if (isPassTarget || isClosestTeammate) {
+            destX = ball.x;
+            destZ = ball.z;
+          }
+
+          const dx = destX - p.x;
+          const dz = (destZ - p.z) / PITCH_SCALE;
+          const d = Math.hypot(dx, dz);
+          if (d > 2) {
+            const spd = (isPassTarget || isClosestTeammate) ? maxAiSpeed : maxAiSpeed * 0.78;
+            targetVx = (dx / d) * spd;
+            targetVz = ((dz / d) * spd) * PITCH_SCALE;
+          }
+        }
+
+        // Smooth velocity interpolation
+        if (p.tackleCooldown <= 0.45) {
+          p.vx += (targetVx - p.vx) * Math.min(1, dt * 10);
+          p.vz += (targetVz - p.vz) * Math.min(1, dt * 10);
+        }
+
+        p.x += p.vx * dt;
+        p.z += p.vz * dt;
+
+        // Clamp players within stadium bounds
+        p.x = Math.max(GOAL_WIDTH - 14, Math.min(FIELD_WIDTH - GOAL_WIDTH + 14, p.x));
+        p.z = Math.max(-(TOUCHLINE_Z + 4), Math.min(TOUCHLINE_Z + 4, p.z));
+
+        // Update facing angle & limb animation
+        const moveSpd = Math.hypot(p.vx * PITCH_SCALE, p.vz);
+        if (moveSpd > 0.6) {
+          p.facing = Math.atan2(p.vz, p.vx * PITCH_SCALE);
+          p.animPhase += dt * moveSpd * 0.85;
+        } else {
+          p.animPhase = 0;
+        }
+
+        // Ball Dribbling / AI Action / Goalkeeper Save Interaction
+        const dxBallW = (ball.x - p.x) * PITCH_SCALE;
+        const dzBallW = ball.z - p.z;
+        const distXZ = Math.hypot(dxBallW, dzBallW);
+        const heightAboveGround = Math.max(0, (GROUND_Y - ball.y - ball.radius) * PITCH_SCALE);
+
+        if (p.role === 'keeper') {
+          const isDiving = p.diveTimer > 0;
+          const saveReach = isDiving ? 10.5 : 7.5;
+          const maxSaveHeight = isDiving ? 32 : 25;
+
+          if (distXZ < saveReach && heightAboveGround <= maxSaveHeight) {
+            // Goalkeeper Save!
+            const clearDir = p.team === 'blue' ? 1 : -1;
+            ball.guidedPath = null;
+            ball.isShot = false;
+            ball.vx = clearDir * 155;
+            ball.vy = -52;
+            ball.vz = (Math.random() - 0.5) * 32;
+            ball.lastTouchTeam = p.team;
+            p.kickAnim = 0.35;
+            playKickSound(1.1);
+            showBanner('GREAT SAVE!', `${p.team.toUpperCase()} KEEPER`);
+          }
+        } else if (!ball.guidedPath && distXZ < 3.4 && heightAboveGround < 4.5) {
+          // Outfield ball control & AI decision making
+          ball.lastTouchTeam = p.team;
+          ball.isShot = false;
+          setPieceState = null;
+
+          if (p.team === 'red' && gameMode === '1P') {
+            // AI Red decision: shoot if near Blue goal, else pass or dribble forward
+            const distToBlueGoal = Math.hypot((p.x - GOAL_WIDTH) * PITCH_SCALE, p.z);
+            if (distToBlueGoal < 78 && Math.random() < 0.08) {
+              const aimZ = (Math.random() - 0.5) * (GOAL_MOUTH_Z_3D * 0.82);
+              const dx = GOAL_WIDTH - ball.x;
+              const dz = (aimZ - ball.z) / PITCH_SCALE;
+              const d = Math.max(1, Math.hypot(dx, dz));
+              ball.y = GROUND_Y - ball.radius - 1;
+              ball.vx = (dx / d) * 325;
+              ball.vy = -68;
+              ball.vz = (dz / d) * 325;
+              ball.spinY = (Math.random() - 0.5) * 1.4;
+              ball.isShot = true;
+              p.kickAnim = 0.32;
+              playKickSound(1.2);
+            } else if (Math.random() < 0.035) {
+              triggerPassOrTackle('red');
+            } else {
+              // Dribble toward Blue goal
+              const dirX = -1;
+              const dirZ = Math.sign(-p.z) * 0.25;
+              ball.x = p.x + dirX * 9;
+              ball.z = p.z + dirZ * 2;
+              ball.vx = dirX * 55;
+              ball.vz = dirZ * 10;
+            }
+          } else {
+            // Human player dribble carry
+            const carryDist = 9.5;
+            const fwdX = Math.cos(p.facing);
+            const fwdZ = Math.sin(p.facing);
+            ball.x = p.x + (fwdX * carryDist) / PITCH_SCALE;
+            ball.z = p.z + fwdZ * carryDist;
+            ball.vx = p.vx * 1.05;
+            ball.vz = p.vz * 1.05;
+          }
+        }
+      });
+
+      // Update Ball Physics (Either Guided Spline Path or Free 3D Physics)
+      if (ball.guidedPath && ball.guidedPath.length >= 2) {
+        ball.guidedProgress += dt / ball.guidedDuration;
+        const t = Math.min(1, ball.guidedProgress);
+
+        // Interpolate along sampled waypoints
+        const segFloat = t * (ball.guidedPath.length - 1);
+        const idx0 = Math.floor(segFloat);
+        const idx1 = Math.min(ball.guidedPath.length - 1, idx0 + 1);
+        const frac = segFloat - idx0;
+
+        const wx = ball.guidedPath[idx0].x + (ball.guidedPath[idx1].x - ball.guidedPath[idx0].x) * frac;
+        const wz = ball.guidedPath[idx0].z + (ball.guidedPath[idx1].z - ball.guidedPath[idx0].z) * frac;
+        const arcH = Math.sin(t * Math.PI) * ball.guidedPeakHeight;
+
+        ball.x = worldToSimX(wx);
+        ball.z = wz;
+        ball.y = GROUND_Y - ball.radius - (arcH / PITCH_SCALE);
+
+        if (t >= 1) {
+          ball.guidedPath = null;
+          ball.vx *= 0.45;
+          ball.vz *= 0.45;
+        }
+      } else {
+        // Free ball movement + gravity + air drag + rolling friction
+        ball.vy += 210 * dt; // Gravity
+        ball.x += ball.vx * dt;
+        ball.y += ball.vy * dt;
+        ball.z += ball.vz * dt;
+
+        // Lateral Magnus curve spin
+        if (Math.abs(ball.spinY) > 0.01) {
+          ball.vz += ball.spinY * Math.abs(ball.vx) * 0.08 * dt;
+          ball.spinY *= Math.pow(0.45, dt);
+        }
+
+        // Ground bounce & turf friction
+        if (ball.y >= GROUND_Y - ball.radius) {
+          ball.y = GROUND_Y - ball.radius;
+          if (ball.vy > 18) {
+            ball.vy = -ball.vy * 0.52;
+          } else {
+            ball.vy = 0;
+          }
+          const friction = Math.pow(0.24, dt);
+          ball.vx *= friction;
+          ball.vz *= friction;
+          if (Math.hypot(ball.vx, ball.vz) < 2.5) {
+            ball.isShot = false;
+          }
+        } else {
+          // Air resistance
+          const airDrag = Math.pow(0.72, dt);
+          ball.vx *= airDrag;
+          ball.vz *= airDrag;
+        }
+      }
+
+      // Check Goals, Goal Kicks, Corners & Sideline Throw-Ins
+      const ballWorld = simToWorld(ball.x, ball.y, ball.z);
+      const leftGoalLineWorldX = -(PITCH_W_3D * 0.5 - GOAL_W_3D);
+      const rightGoalLineWorldX = (PITCH_W_3D * 0.5 - GOAL_W_3D);
+
+      // Left Goal Line Crossed
+      if (ballWorld.x < leftGoalLineWorldX) {
+        if (Math.abs(ballWorld.z) <= GOAL_MOUTH_HALF_Z && ballWorld.y <= GOAL_H_3D) {
+          triggerGoal('red');
+        } else {
+          const team = ball.lastTouchTeam === 'red' ? 'blue' : 'red';
+          const spType = team === 'blue' ? 'GOALKICK' : 'CORNER';
+          const spX = team === 'blue' ? leftGoalLineWorldX + 5.5 : leftGoalLineWorldX + 1.0;
+          const spZ = team === 'blue' ? 0 : Math.sign(ballWorld.z || 1) * (TOUCHLINE_Z - 2);
+          triggerSetPiece(spType, team, spX, spZ);
+        }
+      }
+      // Right Goal Line Crossed
+      else if (ballWorld.x > rightGoalLineWorldX) {
+        if (Math.abs(ballWorld.z) <= GOAL_MOUTH_HALF_Z && ballWorld.y <= GOAL_H_3D) {
+          triggerGoal('blue');
+        } else {
+          const team = ball.lastTouchTeam === 'blue' ? 'red' : 'blue';
+          const spType = team === 'red' ? 'GOALKICK' : 'CORNER';
+          const spX = team === 'red' ? rightGoalLineWorldX - 5.5 : rightGoalLineWorldX - 1.0;
+          const spZ = team === 'red' ? 0 : Math.sign(ballWorld.z || 1) * (TOUCHLINE_Z - 2);
+          triggerSetPiece(spType, team, spX, spZ);
+        }
+      }
+      // Sideline Touchline Crossed
+      else if (Math.abs(ballWorld.z) > TOUCHLINE_Z) {
+        const takingTeam = ball.lastTouchTeam === 'blue' ? 'red' : 'blue';
+        const throwZ = Math.sign(ballWorld.z) * (TOUCHLINE_Z - 1.2);
+        triggerSetPiece('THROWIN', takingTeam, ballWorld.x, throwZ);
+      }
+
+      updateHUD();
+    }
+
+    // Sync 3D Scene Transforms, Goal Net Ripples & Dynamic Camera
+    function syncVisuals(dt) {
+      const ballW = simToWorld(ball.x, ball.y, ball.z);
+      ballMesh.position.set(ballW.x, Math.max(BALL_WORLD_RADIUS, ballW.y + BALL_WORLD_RADIUS), ballW.z);
+      ballMesh.rotation.z -= ball.vx * PITCH_SCALE * dt * 0.8;
+      ballMesh.rotation.x += ball.vz * dt * 0.8;
+
+      ballShadowRing.position.set(ballW.x, 0.06, ballW.z);
+
+      // Update 22 3D Player Meshes
+      players.forEach((p) => {
+        const pw = simToWorld(p.x, p.y, p.z);
+        p.mesh3D.root.position.set(pw.x, 0, pw.z);
+        p.mesh3D.root.rotation.y = -p.facing + Math.PI * 0.5;
+
+        // Keeper dive tilt
+        if (p.role === 'keeper' && p.diveTimer > 0) {
+          p.mesh3D.root.rotation.z = p.diveDirZ * 1.15;
+          p.mesh3D.root.position.y = 0.85;
+        } else {
+          p.mesh3D.root.rotation.z = 0;
+        }
+
+        // Running stride & kick swing
+        const swing = Math.sin(p.animPhase) * 0.65;
+        p.mesh3D.leftLeg.rotation.x = swing;
+        p.mesh3D.rightLeg.rotation.x = p.kickAnim > 0 ? -1.15 : -swing;
+        p.mesh3D.leftArm.rotation.x = -swing * 0.7;
+        p.mesh3D.rightArm.rotation.x = swing * 0.7;
+
+        const isSelected = p.id === controlledBlueId || (gameMode === '2P' && p.id === controlledRedId);
+        p.mesh3D.selRing.visible = isSelected;
+      });
+
+      // Goal Net Ripple Animation
+      [leftGoal3D, rightGoal3D].forEach((gObj) => {
+        if (gObj.rippleTimer > 0) {
+          gObj.rippleTimer -= dt;
+          const wave = Math.sin(gObj.rippleTimer * 28) * 0.45 * gObj.rippleTimer;
+          gObj.backNet.scale.set(1 + wave * 0.15, 1, 1);
+        } else {
+          gObj.backNet.scale.set(1, 1, 1);
+        }
+      });
+
+      // Camera Positioning: Behind Shooter Toward Goal When Aiming, Zoomed Ball-Tracker in Play
+      const desiredPos = new THREE.Vector3();
+      const desiredLook = new THREE.Vector3();
+
+      if (gameState === 'PLAYING' && controlMode === 'AIMING') {
+        const shooter = players.find((p) => p.id === controlledBlueId);
+        const sw = shooter ? simToWorld(shooter.x, GROUND_Y, shooter.z) : ballW;
+        const oppGoalX = PITCH_W_3D * 0.5 - GOAL_W_3D;
+        const dirX = oppGoalX - sw.x;
+        const dirZ = -sw.z * 0.4;
+        const len = Math.max(1, Math.hypot(dirX, dirZ));
+        const ux = dirX / len;
+        const uz = dirZ / len;
+
+        desiredPos.set(sw.x - ux * 26, 15.5, sw.z - uz * 26);
+        desiredLook.set(sw.x + ux * 42, 3.2, sw.z + uz * 42);
+      } else {
+        // Zoomed-in dynamic ball-tracking camera so player and surroundings are crisp
+        const clampedX = Math.max(-118, Math.min(118, ballW.x));
+        const clampedZ = Math.max(-68, Math.min(68, ballW.z));
+        desiredPos.set(clampedX * 0.92, 68, clampedZ * 0.85 + 48);
+        desiredLook.set(clampedX, 0, clampedZ * 0.9);
+      }
+
+      camPosCurrent.lerp(desiredPos, Math.min(1, dt * 6.5));
+      camLookCurrent.lerp(desiredLook, Math.min(1, dt * 8.0));
+      camera.position.copy(camPosCurrent);
+      camera.lookAt(camLookCurrent);
+    }
+
+    // Window Resize Handler
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderAimOverlay();
+    });
+
+    // Main 60FPS Game Loop
+    let lastFrameTime = performance.now();
+    function gameLoop(now) {
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+
+      stepSimulation(dt);
+      syncVisuals(dt);
+      renderer.render(scene, camera);
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.onload = function () {
+      buildTeams();
+      resetPositionsForKickoff('blue');
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
