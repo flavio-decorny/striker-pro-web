@@ -111,7 +111,10 @@
   .player-bar .hint { color: var(--muted); font-size: 12px; }
   .player-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; }
   .player-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
-  .player-foot { display: flex; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  .player-foot { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 12px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  .sizes { display: flex; gap: 6px; align-items: center; margin-left: auto; }
+  .sizes button { min-height: 34px; padding: 6px 10px; font-size: 12px; font-weight: 700; }
+  .sizes button[aria-pressed="true"] { border-color: var(--accent-2); color: var(--accent-2); }
 
   details.snippet { margin-top: 30px; border: 1px solid var(--line); border-radius: var(--radius); background: rgba(15, 23, 42, 0.55); padding: 14px 16px; }
   details.snippet summary { cursor: pointer; font-weight: 700; }
@@ -146,9 +149,25 @@
           <button class="ghost" type="button" id="fullscreen">Fullscreen</button>
           <button class="ghost" type="button" id="newtab">Open in a new tab</button>
           <button class="ghost" type="button" id="close">Close</button>
+          <span class="sizes" role="group" aria-label="Player size">
+            <span>Size</span>
+            <button class="ghost" type="button" data-size="phone">320×480</button>
+            <button class="ghost" type="button" data-size="tall">480×800</button>
+            <button class="ghost" type="button" data-size="player" aria-pressed="true">16:9</button>
+            <button class="ghost" type="button" data-size="wide">1280×720</button>
+          </span>
         </div>
       </section>
     </main>
+
+    <details class="snippet">
+      <summary>Proof that it embeds: four frames at four sizes, all playing at once</summary>
+      <p>
+        <a href="embed-test.html">Open the embed proof</a> — the game in 320×480, 480×800,
+        960×540 and 1280×720 frames side by side, each reporting its own boot, layout tier and
+        match clock. The iframes there carry exactly the allow list below.
+      </p>
+    </details>
 
     <details class="snippet">
       <summary>Add a game to this list (one line of config)</summary>
@@ -261,6 +280,32 @@
       try { iframe.focus(); } catch (e) { /* cross-origin focus is best effort */ }
     });
   }
+
+  // Four preset boxes. The game re-fits itself for each one: it is the same build every time.
+  const SIZES = {
+    phone: { w: 320, h: 480 },
+    tall: { w: 480, h: 800 },
+    player: null, // the default 16:9 player
+    wide: { w: 1280, h: 720 },
+  };
+  const frameBox = document.getElementById('player-frame');
+  document.querySelectorAll('[data-size]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const size = SIZES[button.dataset.size];
+      document.querySelectorAll('[data-size]').forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
+      if (!size) {
+        frameBox.style.maxWidth = '';
+        frameBox.style.aspectRatio = '16 / 9';
+        frameBox.style.height = '';
+        frameBox.style.width = '';
+        return;
+      }
+      frameBox.style.aspectRatio = size.w + ' / ' + size.h;
+      frameBox.style.height = Math.min(size.h, Math.round(window.innerHeight * 0.7)) + 'px';
+      frameBox.style.width = size.w + 'px';
+      frameBox.style.maxWidth = '100%';
+    });
+  });
 
   function closePlayer() {
     player.dataset.open = '0';
