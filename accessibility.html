@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Accessibility — Striker Pro 11v11</title>
+    <meta
+      name="description"
+      content="What Striker Pro supports for keyboard-only, screen reader, low-vision, colour-blind, motion-sensitive and deaf players — and what it does not yet support."
+    />
+    <meta property="og:title" content="Accessibility — Striker Pro 11v11" />
+    <meta property="og:type" content="article" />
+    <meta name="theme-color" content="#060b16" />
+    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <link rel="canonical" href="https://flavio-decorny.github.io/striker-pro-web/accessibility.html" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #e8eef6;
+        --muted: #a9b8c9;
+        --dim: #8494a7;
+        --sky: #7dd3fc;
+        --mint: #5eead4;
+        --panel: #0d161f;
+        --edge: rgba(226, 232, 240, 0.18);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+      }
+      body {
+        background: radial-gradient(120% 80% at 50% -10%, rgba(56, 189, 248, 0.14), transparent 60%), #060b16;
+        color: var(--ink);
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        line-height: 1.6;
+        padding: clamp(16px, 4vw, 48px);
+      }
+      main {
+        max-width: 52rem;
+        margin: 0 auto;
+      }
+      a {
+        color: var(--sky);
+      }
+      a:focus-visible {
+        outline: 3px solid #f8fafc;
+        outline-offset: 3px;
+      }
+      h1 {
+        font-size: clamp(1.7rem, 4.4vw, 2.4rem);
+        line-height: 1.1;
+        margin: 0 0 0.4rem;
+      }
+      h2 {
+        font-size: 1.2rem;
+        margin: 1.9rem 0 0.5rem;
+        color: var(--mint);
+      }
+      h3 {
+        font-size: 1rem;
+        margin: 1.1rem 0 0.3rem;
+      }
+      p,
+      li {
+        color: var(--muted);
+      }
+      .lede {
+        font-size: 1.05rem;
+        color: #cbd5e1;
+      }
+      .kicker {
+        font-size: 0.72rem;
+        letter-spacing: 0.26em;
+        text-transform: uppercase;
+        color: var(--mint);
+        margin: 0 0 0.5rem;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 0.6rem 0 1rem;
+        font-size: 0.9rem;
+      }
+      caption {
+        text-align: left;
+        color: var(--dim);
+        font-size: 0.82rem;
+        padding-bottom: 0.35rem;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 0.4rem 0.55rem;
+        border-bottom: 1px solid var(--edge);
+        vertical-align: top;
+      }
+      th {
+        color: var(--ink);
+        font-weight: 700;
+      }
+      td {
+        color: var(--muted);
+      }
+      code,
+      kbd {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.88em;
+        background: #111c26;
+        border: 1px solid var(--edge);
+        border-radius: 5px;
+        padding: 0.05rem 0.3rem;
+        color: #e2e8f0;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+        gap: 0.7rem;
+        padding: 0;
+        list-style: none;
+      }
+      .cards li {
+        background: var(--panel);
+        border: 1px solid var(--edge);
+        border-radius: 12px;
+        padding: 0.75rem 0.9rem;
+      }
+      .cards strong {
+        display: block;
+        color: var(--ink);
+        margin-bottom: 0.2rem;
+      }
+      .note {
+        border-left: 3px solid #fbbf24;
+        padding-left: 0.8rem;
+        color: #fde68a;
+      }
+      footer {
+        border-top: 1px solid var(--edge);
+        margin-top: 2.2rem;
+        padding-top: 0.9rem;
+        font-size: 0.85rem;
+        color: var(--dim);
+      }
+      .lang {
+        display: flex;
+        gap: 1rem;
+        font-size: 0.9rem;
+        margin: 0.2rem 0 1.2rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="kicker">Striker Pro 11v11 · v1.0.3</p>
+      <h1>Accessibility statement</h1>
+      <p class="lang"><a href="#english">English</a> <a href="#francais" lang="fr">Français</a></p>
+
+      <section id="english" lang="en">
+        <p class="lede">
+          This page says what the game supports today and what it does not. It is written by the
+          people who built it, from measurements taken on the released build, not from an
+          intention to comply. Where something is unsupported it says so.
+        </p>
+
+        <h2>Getting in</h2>
+        <p>
+          There is no account, no sign-in, no consent banner and no cookie. The
+          <a href="index.html">front page</a> is a plain page with one Play button; the game loads
+          from the same site with no third-party request — no advertising, no analytics, no
+          external font. It works from a cold cache, offline after the first visit, and from a
+          single HTML file if you prefer to keep a copy.
+        </p>
+
+        <h2>Supported</h2>
+        <ul class="cards">
+          <li>
+            <strong>Keyboard only</strong>
+            Every screen — lobby, club picker, tactic book, tutorial, pause, result — can be
+            driven with <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd>, <kbd>Enter</kbd>,
+            <kbd>Space</kbd> and the arrows. <kbd>Esc</kbd> always backs out one level and never
+            traps you. Every focusable element has a visible ring.
+          </li>
+          <li>
+            <strong>Rebinding</strong>
+            The six match actions (move, sprint, shoot, pass, skill, switch) can be moved to any
+            key from Accessibility → Keyboard, remembered for your account on this device, with
+            a reset. The default key keeps working, so a mistake cannot lock you out.
+          </li>
+          <li>
+            <strong>Screen readers</strong>
+            The pitch is a named region with instructions in it; the score, the clock, possession
+            and shots are announced through polite live regions, no more than once every fifteen
+            seconds, and goals, half-time and full-time are announced as they happen. Tutorial
+            steps are announced as they appear.
+          </li>
+          <li>
+            <strong>Low vision</strong>
+            A large-text setting (root type 16 → 18–20 px, and the layout re-fits to match), and
+            WCAG AA contrast on every HUD element, overlay and button in all three weather
+            presets and in both languages.
+          </li>
+          <li>
+            <strong>Colour blindness</strong>
+            Three simulation-checked palettes (deuteranopia, protanopia, tritanopia) recolour the
+            player markers, the pass target, the radar dots and the HUD bars; the opponent also
+            gets a dashed marker, so side never depends on colour alone. The settings screen
+            previews both pairs through the simulation you choose.
+          </li>
+          <li>
+            <strong>Motion</strong>
+            <code>prefers-reduced-motion</code> is honoured, and can also be switched on
+            explicitly. It stops camera shake, the walkout walk, celebration sweeps and screen
+            transitions.
+          </li>
+          <li>
+            <strong>Deaf and hard of hearing</strong>
+            Captions for every spoken commentary bark — goal, save, near miss, kick-off,
+            half-time, full-time, free kick, tackle — each with a label chip. Captions follow the
+            text-size setting.
+          </li>
+          <li>
+            <strong>Touch and one hand</strong>
+            Every action is reachable with one thumb: an on-screen stick plus separate Shoot,
+            Pass, Through, Skill and Switch buttons, all at least 44 px. No action needs two keys
+            pressed together.
+          </li>
+          <li>
+            <strong>Gamepad</strong>
+            Four-player local sessions can hand a seat to a connected gamepad; the pad is read
+            through the Gamepad API for movement and the ball actions.
+          </li>
+        </ul>
+
+        <h2>Not supported, and why</h2>
+        <table>
+          <caption>
+            Honest limits of the released build.
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">What</th>
+              <th scope="col">Why not</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>The 3D pitch itself is not described move by move</td>
+              <td>
+                The match is continuous 3D in a WebGL canvas. A play-by-play description for a
+                screen reader would need a generated narrative track the game does not have; the
+                live regions cover the state (score, clock, possession, shots) and the events, not
+                the ball's position.
+              </td>
+            </tr>
+            <tr>
+              <td>Commentary barks are English only</td>
+              <td>
+                The captions reproduce the bark text, and the barks are generated from English
+                templates. The interface is fully translated into French; the commentary copy is
+                not, so a French player reads English captions.
+              </td>
+            </tr>
+            <tr>
+              <td>No gamepad support in one-player and career matches</td>
+              <td>
+                The engine reads keyboard and touch input directly; pads are polled only for the
+                local multi-seat formats. A pad cannot drive a solo match today.
+              </td>
+            </tr>
+            <tr>
+              <td>No screen-shake-free replay camera on the first frame</td>
+              <td>
+                Reduced motion removes shake, the walkout and celebration sweeps, but the camera
+                still follows the ball: that movement is the game, not decoration.
+              </td>
+            </tr>
+            <tr>
+              <td>Verified in Chromium</td>
+              <td>
+                The accessibility behaviour above was verified on the released build in Chromium
+                (accessibility-tree snapshots, measured contrast, keyboard-only playthroughs).
+                Safari, Firefox and their screen readers follow the same standards but were not
+                part of this test run.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h2>Keyboard map</h2>
+        <table>
+          <caption>Defaults; the first six rows can be changed in the game.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Key</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Move</td></tr>
+            <tr><td><kbd>Shift</kbd></td><td>Sprint</td></tr>
+            <tr><td><kbd>Space</kbd></td><td>Shoot (and strike in an aiming sequence)</td></tr>
+            <tr><td><kbd>E</kbd> · <kbd>F</kbd></td><td>Pass · lofted pass</td></tr>
+            <tr><td><kbd>R</kbd></td><td>Skill move (dribble, elastico, rainbow)</td></tr>
+            <tr><td><kbd>Q</kbd> · <kbd>G</kbd></td><td>Switch player · switch to keeper</td></tr>
+            <tr><td><kbd>W</kbd> <kbd>S</kbd> · <kbd>A</kbd> <kbd>D</kbd> · <kbd>Q</kbd> <kbd>R</kbd></td><td>Free kick: height · corner · curve</td></tr>
+            <tr><td><kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Penalty dive: five zones</td></tr>
+            <tr><td><kbd>Esc</kbd></td><td>Pause, or back out of a screen</td></tr>
+            <tr><td><kbd>C</kbd></td><td>Camera preset</td></tr>
+            <tr><td><kbd>T</kbd></td><td>Cycle strategy</td></tr>
+            <tr><td><kbd>Space</kbd> <kbd>Enter</kbd> <kbd>Esc</kbd></td><td>Skip the walkout, replay or card</td></tr>
+            <tr><td><kbd>V</kbd></td><td>Instant replay after a goal</td></tr>
+            <tr><td><kbd>S</kbd> · <kbd>C</kbd></td><td>Replay speed · replay angle</td></tr>
+            <tr><td><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> · <kbd>Enter</kbd> · <kbd>M</kbd></td><td>Second player on one keyboard</td></tr>
+            <tr><td><kbd>Tab</kbd> · <kbd>Shift</kbd>+<kbd>Tab</kbd> · <kbd>Enter</kbd> · <kbd>Space</kbd></td><td>Menus</td></tr>
+          </tbody>
+        </table>
+
+        <h2>Changing the settings</h2>
+        <p>
+          Open <a href="play.html">the game</a> → <em>Accessibility</em> on the front screen, or
+          pause a match and choose <em>Accessibility &amp; keys</em> in Settings. The same panel
+          holds large text, the colour-blind palette, reduced motion, captions and the key map.
+        </p>
+
+        <p class="note">
+          If something here does not work for you, or you find a screen you cannot reach, that is
+          a bug and worth reporting:
+          <a href="https://github.com/flavio-decorny/striker-pro-web/issues">open an issue</a>.
+        </p>
+      </section>
+
+      <hr />
+
+      <section id="francais" lang="fr">
+        <h1 style="font-size: 1.4rem">Déclaration d’accessibilité</h1>
+        <p class="lede">
+          Cette page dit ce que le jeu permet aujourd’hui, et ce qu’il ne permet pas. Elle est
+          écrite à partir de mesures faites sur la version publiée, pas d’une intention de
+          conformité. Là où quelque chose n’est pas pris en charge, c’est écrit.
+        </p>
+
+        <h2>Entrer dans le jeu</h2>
+        <p>
+          Pas de compte, pas de connexion, pas de bandeau de consentement, pas de cookie. La
+          <a href="index.html">page d’accueil</a> est une page simple avec un seul bouton Jouer ;
+          le jeu se charge depuis le même site, sans requête tierce : aucune publicité, aucune
+          mesure d’audience, aucune police externe. Il fonctionne dès la première visite hors
+          ligne ensuite, et depuis un fichier HTML unique si vous préférez en garder une copie.
+        </p>
+
+        <h2>Pris en charge</h2>
+        <ul>
+          <li>
+            <strong>Clavier seul</strong> : tous les écrans — accueil, choix du club, livre de
+            tactique, tutoriel, pause, résultat — se pilotent avec <kbd>Tab</kbd>,
+            <kbd>Maj</kbd>+<kbd>Tab</kbd>, <kbd>Entrée</kbd>, <kbd>Espace</kbd> et les flèches.
+            <kbd>Échap</kbd> remonte toujours d’un niveau et ne piège jamais le focus. Chaque
+            élément focusable a un contour visible.
+          </li>
+          <li>
+            <strong>Remappage</strong> : les six actions du match (déplacement, sprint, tir,
+            passe, geste technique, changement de joueur) se placent sur n’importe quelle touche
+            depuis Accessibilité → Clavier, mémorisées pour votre compte sur cet appareil, avec
+            un bouton de rétablissement. La touche par défaut continue de fonctionner : une
+            erreur ne peut pas vous bloquer.
+          </li>
+          <li>
+            <strong>Lecteurs d’écran</strong> : le terrain est une région nommée avec ses
+            consignes ; le score, le chrono, la possession et les tirs sont annoncés par des
+            régions polies, au plus une fois toutes les quinze secondes, et les buts, la mi-temps
+            et la fin du match sont annoncés dès qu’ils arrivent. Les étapes du tutoriel sont
+            annoncées à leur apparition.
+          </li>
+          <li>
+            <strong>Malvoyance</strong> : un réglage de texte agrandi (taille de base 16 → 18–20
+            px, la mise en page se réajuste), et un contraste WCAG AA sur chaque élément du HUD,
+            chaque panneau et chaque bouton, dans les trois ambiances météo et dans les deux
+            langues.
+          </li>
+          <li>
+            <strong>Daltonisme</strong> : trois palettes vérifiées par simulation (deutéranopie,
+            protanopie, tritanopie) recolorent les marqueurs, la cible de passe, le radar et les
+            barres du HUD ; l’adversaire reçoit en plus un marqueur en pointillés, donc le camp
+            ne dépend jamais de la seule couleur. L’écran de réglages montre les deux paires à
+            travers la simulation choisie.
+          </li>
+          <li>
+            <strong>Mouvement</strong> : <code>prefers-reduced-motion</code> est respecté, et peut
+            aussi être activé explicitement. Cela arrête les secousses de caméra, l’entrée des
+            équipes, les balayages de célébration et les transitions d’écran.
+          </li>
+          <li>
+            <strong>Sourds et malentendants</strong> : des sous-titres pour chaque commentaire
+            parlé — but, arrêt, occasion manquée, coup d’envoi, mi-temps, fin du match, coup
+            franc, tacle — chacun avec une étiquette. Les sous-titres suivent le réglage de
+            taille du texte.
+          </li>
+          <li>
+            <strong>Tactile et une seule main</strong> : chaque action est atteignable au pouce :
+            un stick à l’écran et des boutons Tir, Passe, Passe en profondeur, Geste et
+            Changement, tous à 44 px minimum. Aucune action n’exige deux touches simultanées.
+          </li>
+          <li>
+            <strong>Manette</strong> : une session locale à quatre peut confier un siège à une
+            manette connectée, lue via l’API Gamepad pour le déplacement et les actions de balle.
+          </li>
+        </ul>
+
+        <h2>Non pris en charge, et pourquoi</h2>
+        <ul>
+          <li>
+            <strong>Le terrain 3D n’est pas décrit geste par geste</strong> : le match est un
+            rendu 3D continu dans un canvas WebGL. Une description continue pour lecteur d’écran
+            demanderait une piste narrative que le jeu n’a pas ; les régions vivantes couvrent
+            l’état (score, chrono, possession, tirs) et les événements, pas la position du ballon.
+          </li>
+          <li>
+            <strong>Les commentaires ne sont qu’en anglais</strong> : les sous-titres reprennent
+            le texte des commentaires, généré à partir de gabarits anglais. L’interface est
+            entièrement traduite ; le commentaire ne l’est pas, donc un joueur français lit des
+            sous-titres anglais.
+          </li>
+          <li>
+            <strong>Pas de manette en solo ni en carrière</strong> : le moteur lit directement le
+            clavier et le tactile ; les manettes ne sont interrogées que pour les formats locaux à
+            plusieurs sièges.
+          </li>
+          <li>
+            <strong>La caméra suit toujours le ballon</strong> : le mode réduit supprime les
+            secousses, l’entrée des équipes et les balayages de célébration, mais ce suivi est le
+            jeu lui-même, pas de la décoration.
+          </li>
+          <li>
+            <strong>Vérifié dans Chromium</strong> : le comportement ci-dessus a été vérifié sur
+            la version publiée dans Chromium (instantanés de l’arbre d’accessibilité, contrastes
+            mesurés, parties jouées au clavier seul). Safari, Firefox et leurs lecteurs d’écran
+            suivent les mêmes normes mais ne faisaient pas partie de cette campagne.
+          </li>
+        </ul>
+
+        <h2>Changer les réglages</h2>
+        <p>
+          Ouvrez <a href="play.html">le jeu</a> → <em>Accessibilité</em> sur l’écran d’accueil, ou
+          mettez une partie en pause et choisissez <em>Accessibilité et touches</em> dans les
+          réglages. Le même panneau contient le texte agrandi, la palette daltonienne, le
+          mouvement réduit, les sous-titres et la carte des touches.
+        </p>
+      </section>
+
+      <footer>
+        <p>
+          Striker Pro 11v11 · v1.0.3 · <a href="index.html">Home</a> ·
+          <a href="play.html">Play</a> · <a href="games.html">Games</a> ·
+          <a href="sitemap.xml">Sitemap</a>
+        </p>
+      </footer>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,5 @@
+# Striker Pro 11v11 — everything here is public and meant to be indexed.
+User-agent: *
+Allow: /
+
+Sitemap: https://flavio-decorny.github.io/striker-pro-web/sitemap.xml

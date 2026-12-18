@@ -4,6 +4,12 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Embed proof — Striker Pro in four frames</title>
+<meta name="description" content="Four live frames showing Striker Pro at 320x480, 480x800, 1024x768 and 1280x720, so an embedder can see the game fit any box before they ship it." />
+<meta property="og:title" content="Embed proof — Striker Pro in four frames" />
+<meta property="og:type" content="article" />
+<meta name="theme-color" content="#060b16" />
+<link rel="icon" type="image/x-icon" href="favicon.ico" />
+<link rel="canonical" href="https://flavio-decorny.github.io/striker-pro-web/embed-test.html" />
 <style>
   :root {
     --ink: #f8fafc; --muted: #a8b3c4; --panel: #0e1727; --line: rgba(148,163,184,.28);
@@ -55,7 +61,7 @@
   <div class="toolbar">
     <button class="primary" id="play-all">Start a match in all four</button>
     <button id="settle">Re-read every frame</button>
-    <a href="index.html?embed=1">Open the bare game</a> ·
+    <a href="play.html?embed=1">Open the bare game</a> ·
     <a href="games.html">games.html</a> ·
     <a href="./">The site</a>
   </div>
@@ -98,7 +104,7 @@
       <div class="status" data-status>waiting…</div>`;
     const frame = card.querySelector('.frame');
     const iframe = document.createElement('iframe');
-    iframe.src = 'index.html?embed=1&probe=1';
+    iframe.src = 'play.html?embed=1&probe=1';
     iframe.title = 'Striker Pro 11v11 — ' + spec.label;
     // The allow list a portal must carry over verbatim.
     iframe.allow = 'fullscreen; autoplay; gamepad';
