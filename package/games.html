@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Games — play in the page</title>
+<style>
+  :root {
+    --ink: #f8fafc;
+    --muted: #cbd5e1;
+    --panel: #0f172a;
+    --panel-2: #111c33;
+    --line: rgba(148, 163, 184, 0.28);
+    --accent: #38bdf8;
+    --accent-2: #a3e635;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(1100px 620px at 12% -10%, rgba(56, 189, 248, 0.22), transparent 60%),
+      radial-gradient(900px 520px at 92% 0%, rgba(163, 230, 53, 0.14), transparent 62%),
+      #060b17;
+    color: var(--ink);
+    font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 20px 64px; }
+  header.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: 0.02em; }
+  .brand .ball {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, #f8fafc 0 38%, #0f172a 39% 100%);
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25), 0 6px 18px rgba(56, 189, 248, 0.35);
+  }
+  .brand span:last-child { font-size: 18px; }
+  .tag { color: var(--muted); font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; }
+  h1 { font-size: clamp(28px, 4vw, 44px); line-height: 1.05; margin: 34px 0 8px; letter-spacing: -0.02em; }
+  h1 em { font-style: normal; color: var(--accent); }
+  .lede { color: var(--muted); max-width: 62ch; margin: 0 0 28px; }
+
+  .grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+
+  .card {
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex; flex-direction: column;
+    transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  }
+  .card:hover, .card:focus-within {
+    transform: translateY(-2px);
+    border-color: rgba(56, 189, 248, 0.6);
+    box-shadow: 0 22px 50px -30px rgba(56, 189, 248, 0.9);
+  }
+  .art {
+    aspect-ratio: 16 / 9;
+    position: relative;
+    background:
+      radial-gradient(120% 90% at 18% 8%, rgba(56, 189, 248, 0.55), transparent 58%),
+      radial-gradient(120% 90% at 88% 92%, rgba(163, 230, 53, 0.45), transparent 60%),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.09) 0 3px, transparent 3px 46px),
+      linear-gradient(160deg, #0b3b23, #0b1a12 60%, #07120c);
+    border-bottom: 1px solid var(--line);
+  }
+  .art::after {
+    content: "";
+    position: absolute; inset: 12% 8%;
+    border: 2px solid rgba(255, 255, 255, 0.5);
+    border-radius: 6px;
+  }
+  .art .mid {
+    position: absolute; left: 50%; top: 12%; bottom: 12%; width: 2px; background: rgba(255, 255, 255, 0.5);
+  }
+  .art .spot {
+    position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px;
+    border: 2px solid rgba(255, 255, 255, 0.5); border-radius: 50%;
+  }
+  .art .badge {
+    position: absolute; left: 12px; bottom: 12px;
+    font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
+    color: #04121f; background: var(--accent); border-radius: 999px; padding: 5px 10px;
+  }
+  .body { padding: 16px 16px 18px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+  .title { font-size: 19px; font-weight: 800; letter-spacing: -0.01em; }
+  .blurb { color: var(--muted); font-size: 14px; margin: 0; flex: 1; }
+  .meta { display: flex; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .meta span { border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  button {
+    font: inherit; cursor: pointer; border-radius: 12px; border: 1px solid transparent;
+    padding: 11px 16px; font-weight: 750; letter-spacing: 0.01em;
+  }
+  .play { background: var(--accent-2); color: #10210a; min-height: 44px; }
+  .play:hover { filter: brightness(1.06); }
+  .ghost { background: transparent; color: var(--ink); border-color: var(--line); min-height: 44px; }
+  .ghost:hover { border-color: rgba(56, 189, 248, 0.6); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* ---------------------------------------------------------------- inline player */
+  .player { margin-top: 26px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #030712; display: none; }
+  .player[data-open="1"] { display: block; }
+  .player-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 12px 14px; background: rgba(15, 23, 42, 0.92); border-bottom: 1px solid var(--line);
+  }
+  .player-bar strong { font-size: 15px; }
+  .player-bar .hint { color: var(--muted); font-size: 12px; }
+  .player-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; }
+  .player-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+  .player-foot { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 12px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  .sizes { display: flex; gap: 6px; align-items: center; margin-left: auto; }
+  .sizes button { min-height: 34px; padding: 6px 10px; font-size: 12px; font-weight: 700; }
+  .sizes button[aria-pressed="true"] { border-color: var(--accent-2); color: var(--accent-2); }
+
+  details.snippet { margin-top: 30px; border: 1px solid var(--line); border-radius: var(--radius); background: rgba(15, 23, 42, 0.55); padding: 14px 16px; }
+  details.snippet summary { cursor: pointer; font-weight: 700; }
+  details.snippet pre { overflow-x: auto; background: #030712; border: 1px solid var(--line); border-radius: 12px; padding: 14px; font-size: 12.5px; }
+  details.snippet p { color: var(--muted); font-size: 13.5px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div class="brand"><span class="ball" aria-hidden="true"></span><span>Games</span></div>
+      <div class="tag">Everything here plays in this page</div>
+    </header>
+
+    <h1>Pick a game. <em>It starts right here.</em></h1>
+    <p class="lede">
+      No installs, no store pages. Press <strong>Play</strong> and the game opens in this
+      page; press <strong>Fullscreen</strong> if you want the whole screen.
+    </p>
+
+    <main>
+      <div class="grid" id="games"></div>
+
+      <section class="player" id="player" data-open="0" aria-label="Game player">
+        <div class="player-bar">
+          <strong id="player-title">Game</strong>
+          <span class="hint">Click the game first, then it takes your keyboard. Esc leaves fullscreen.</span>
+        </div>
+        <div class="player-frame" id="player-frame"></div>
+        <div class="player-foot">
+          <button class="ghost" type="button" id="fullscreen">Fullscreen</button>
+          <button class="ghost" type="button" id="newtab">Open in a new tab</button>
+          <button class="ghost" type="button" id="close">Close</button>
+          <span class="sizes" role="group" aria-label="Player size">
+            <span>Size</span>
+            <button class="ghost" type="button" data-size="phone">320×480</button>
+            <button class="ghost" type="button" data-size="tall">480×800</button>
+            <button class="ghost" type="button" data-size="player" aria-pressed="true">16:9</button>
+            <button class="ghost" type="button" data-size="wide">1280×720</button>
+          </span>
+        </div>
+      </section>
+    </main>
+
+    <details class="snippet">
+      <summary>Proof that it embeds: four frames at four sizes, all playing at once</summary>
+      <p>
+        <a href="embed-test.html">Open the embed proof</a> — the game in 320×480, 480×800,
+        960×540 and 1280×720 frames side by side, each reporting its own boot, layout tier and
+        match clock. The iframes there carry exactly the allow list below.
+      </p>
+    </details>
+
+    <details class="snippet">
+      <summary>Add a game to this list (one line of config)</summary>
+      <p>
+        Edit the <code>GAMES</code> array at the top of this file. Any game that can be
+        embedded in an iframe works; the address just has to allow it.
+      </p>
+      <pre><code>const GAMES = [
+  {
+    id: 'striker-pro',
+    title: 'Striker Pro',
+    blurb: 'Arcade 11-a-side football.',
+    tags: ['Football', '1-4 players'],
+    accent: '#a3e635',
+    url: 'index.html?embed=1',
+  },
+];</code></pre>
+      <p>Or drop one game into a page directly, without this list:</p>
+      <pre><code>&lt;iframe
+  src="https://flavio-decorny.github.io/striker-pro-web/index.html?embed=1"
+  title="Striker Pro"
+  allow="fullscreen; autoplay; gamepad"
+  style="width:100%;aspect-ratio:16/9;border:0"
+&gt;&lt;/iframe&gt;</code></pre>
+    </details>
+  </div>
+
+<script>
+  // ---------------------------------------------------------------- config
+  // The game itself is a static site: point this at wherever it is published.
+  const GAMES = [
+    {
+      id: 'striker-pro',
+      title: 'Striker Pro',
+      blurb:
+        'Arcade 11-a-side football: pick a club from eleven leagues, pick a tactic, and play. ' +
+        'Four people can share one keyboard, or two can play each other online.',
+      tags: ['Football', '1-4 players', 'Keyboard or touch'],
+      accent: '#a3e635',
+      // Relative, so this page works from the game's own site and from any copy of it:
+      // published play is https://flavio-decorny.github.io/striker-pro-web/games.html
+      url: 'index.html?embed=1',
+    },
+    // Add more games by copying the block above.
+  ];
+
+  // Dev/test hook: ?game=<url> points every card at another copy of the game.
+  const overrideUrl = new URLSearchParams(location.search).get('game');
+  if (overrideUrl) for (const game of GAMES) game.url = overrideUrl;
+
+  // ---------------------------------------------------------------- list
+  const grid = document.getElementById('games');
+  const player = document.getElementById('player');
+  const frame = document.getElementById('player-frame');
+  const titleEl = document.getElementById('player-title');
+  let current = null;
+
+  for (const game of GAMES) {
+    const card = document.createElement('article');
+    card.className = 'card';
+    card.innerHTML = `
+      <div class="art" aria-hidden="true">
+        <div class="mid"></div><div class="spot"></div>
+        <div class="badge">Playable now</div>
+      </div>
+      <div class="body">
+        <div class="title"></div>
+        <p class="blurb"></p>
+        <div class="meta"></div>
+        <div class="row">
+          <button class="play" type="button">Play</button>
+        </div>
+      </div>`;
+    card.querySelector('.title').textContent = game.title;
+    card.querySelector('.blurb').textContent = game.blurb;
+    card.querySelector('.badge') && (card.querySelector('.badge').textContent = 'Playable now');
+    const meta = card.querySelector('.meta');
+    for (const tag of game.tags || []) {
+      const chip = document.createElement('span');
+      chip.textContent = tag;
+      meta.appendChild(chip);
+    }
+    const art = card.querySelector('.art');
+    if (game.accent) {
+      card.querySelector('.badge').style.background = game.accent;
+    }
+    if (game.art) {
+      art.style.background = `center / cover no-repeat url("${game.art}")`;
+      art.innerHTML = '';
+    }
+    card.querySelector('.play').addEventListener('click', () => openGame(game));
+    grid.appendChild(card);
+  }
+
+  // ---------------------------------------------------------------- player
+  function openGame(game) {
+    current = game;
+    frame.innerHTML = '';
+    const iframe = document.createElement('iframe');
+    iframe.src = game.url;
+    iframe.title = game.title;
+    iframe.allow = 'fullscreen; autoplay; gamepad';
+    iframe.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+    frame.appendChild(iframe);
+    titleEl.textContent = game.title;
+    player.dataset.open = '1';
+    player.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Give the game the keyboard straight away.
+    iframe.addEventListener('load', () => {
+      try { iframe.focus(); } catch (e) { /* cross-origin focus is best effort */ }
+    });
+  }
+
+  // Four preset boxes. The game re-fits itself for each one: it is the same build every time.
+  const SIZES = {
+    phone: { w: 320, h: 480 },
+    tall: { w: 480, h: 800 },
+    player: null, // the default 16:9 player
+    wide: { w: 1280, h: 720 },
+  };
+  const frameBox = document.getElementById('player-frame');
+  document.querySelectorAll('[data-size]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const size = SIZES[button.dataset.size];
+      document.querySelectorAll('[data-size]').forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
+      if (!size) {
+        frameBox.style.maxWidth = '';
+        frameBox.style.aspectRatio = '16 / 9';
+        frameBox.style.height = '';
+        frameBox.style.width = '';
+        return;
+      }
+      frameBox.style.aspectRatio = size.w + ' / ' + size.h;
+      frameBox.style.height = Math.min(size.h, Math.round(window.innerHeight * 0.7)) + 'px';
+      frameBox.style.width = size.w + 'px';
+      frameBox.style.maxWidth = '100%';
+    });
+  });
+
+  function closePlayer() {
+    player.dataset.open = '0';
+    frame.innerHTML = '';
+    current = null;
+  }
+
+  document.getElementById('close').addEventListener('click', closePlayer);
+  document.getElementById('fullscreen').addEventListener('click', () => {
+    const iframe = frame.querySelector('iframe');
+    if (!iframe) return;
+    if (iframe.requestFullscreen) iframe.requestFullscreen().catch(() => {});
+  });
+  document.getElementById('newtab').addEventListener('click', () => {
+    if (current) window.open(current.url, '_blank', 'noopener');
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && player.dataset.open === '1') closePlayer();
+  });
+
+  // An embed that reports its own height can size the frame exactly.
+  window.addEventListener('message', (event) => {
+    const data = event.data;
+    if (!data || data.type !== 'striker-pro:resize' || typeof data.height !== 'number') return;
+    const iframe = frame.querySelector('iframe');
+    if (!iframe) return;
+    const wanted = Math.max(320, Math.round(data.height));
+    iframe.style.aspectRatio = 'auto';
+    iframe.style.height = wanted + 'px';
+  });
+</script>
+</body>
+</html>
